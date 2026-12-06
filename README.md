@@ -7,6 +7,12 @@ model, pin it to a printable marker, position it in the 3D editor, and share a
 link. Anyone who opens the link on a phone and points the camera at the
 printed marker sees your model in AR, with no app to install.
 
+The AR experience runs in the browser using A-Frame and AR.js. It uses web
+camera access and pattern-marker tracking; it does not depend on native iOS
+ARKit or Android ARCore APIs, or require a platform-specific app. It should
+work in a compatible browser that supports camera access and WebGL, after the
+user grants permission. Camera access requires HTTPS except on localhost.
+
 ## Quick start
 
 Requirements: Go 1.26+, Node 22+ and pnpm.
@@ -39,6 +45,23 @@ Configuration is entirely through environment variables; see `.env.example`.
 3. **Publish** to get a share link and QR code, and **print the markers** from
    the Markers page.
 4. Viewers open the link, allow the camera, and point it at a marker.
+
+## Current status
+
+The core authoring and sharing flow is implemented: accounts (including email
+verification and password reset), project management, `.glb` uploads, marker
+placement and transform editing, publishing, and the browser-based AR viewer.
+The built-in marker catalog contains Hiro plus five Reflect pattern markers
+(A–E); only Hiro is the standard marker commonly shown in AR.js examples.
+
+This is an early, single-server application rather than a fully validated
+production AR service. Although the viewer is web-based and does not rely on
+native iOS or Android AR frameworks, browser camera/WebGL support and device
+performance still vary. Physical marker detection has not yet been verified
+across real phones and browsers. The viewer loads its AR libraries from a CDN,
+so it also needs network access to those scripts. SQLite and local disk storage
+are the only supported persistence options; MySQL, custom marker creation,
+image tracking, GPS anchors, teams, and billing are not implemented.
 
 ## Development
 
