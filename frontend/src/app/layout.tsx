@@ -1,4 +1,5 @@
-import { LogOut, MailWarning } from "lucide-react";
+import { LogOut, MailWarning, Monitor, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import type { ReactNode } from "react";
 import {
   Link,
@@ -20,7 +21,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -99,6 +105,7 @@ export function AppHeader() {
 export function AccountMenu({ email }: { email: string }) {
   const logout = useLogout();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -114,6 +121,26 @@ export function AccountMenu({ email }: { email: string }) {
         <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
           {email}
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Moon />
+            Theme
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+              <DropdownMenuRadioItem value="dark">
+                <Moon /> Dark
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="light">
+                <Sun /> Light
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="system">
+                <Monitor /> System
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => logout.mutate(undefined, { onSettled: () => navigate("/") })}
@@ -131,7 +158,7 @@ export function VerifyEmailBanner() {
   const resend = useResendVerification();
   if (!user || user.emailVerified) return null;
   return (
-    <div className="no-print border-b bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+    <div className="no-print border-b bg-amber-50 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6">
         <MailWarning className="size-4 shrink-0" />
         <span>
@@ -141,7 +168,7 @@ export function VerifyEmailBanner() {
         <Button
           variant="link"
           size="sm"
-          className="h-auto p-0 text-amber-900 underline dark:text-amber-100"
+          className="h-auto p-0 text-amber-900 underline dark:text-amber-200"
           disabled={resend.isPending || resend.isSuccess}
           onClick={() =>
             resend.mutate(undefined, {

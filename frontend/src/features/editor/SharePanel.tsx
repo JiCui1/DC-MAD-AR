@@ -82,7 +82,7 @@ export function SharePanel({
               readOnly
               value={shareUrl}
               aria-label="Share link"
-              className="text-xs"
+              className="font-mono text-xs"
               onFocus={(e) => e.currentTarget.select()}
             />
             <InputGroupAddon align="inline-end">

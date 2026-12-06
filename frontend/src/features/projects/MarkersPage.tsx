@@ -36,7 +36,10 @@ export function MarkersPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2">
             {markers.map((m) => (
-              <Card key={m.id} className="break-inside-avoid print:border-0 print:shadow-none">
+              <Card
+                key={m.id}
+                className="break-inside-avoid print:border-0 print:bg-white print:text-black print:shadow-none"
+              >
                 <CardContent className="flex flex-col items-center gap-3">
                   <MarkerImage patternUrl={m.patternUrl} size={220} margin={24} label={m.name} />
                   <span className="text-sm font-medium">{m.name}</span>

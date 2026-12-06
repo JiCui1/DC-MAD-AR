@@ -4,6 +4,7 @@
 
 import { Grid, OrbitControls, TransformControls, useGLTF } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
+import { useTheme } from "next-themes";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { Box3, CanvasTexture, type Group, MathUtils, SRGBColorSpace, Vector3 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -24,7 +25,14 @@ interface SceneProps {
   onChange: (patch: TransformPatch) => void;
 }
 
+const gridColors = {
+  light: { cell: "#e2e3ea", section: "#b9bbc9" },
+  dark: { cell: "#2a2b38", section: "#454760" },
+};
+
 export function Scene(props: SceneProps) {
+  const { resolvedTheme } = useTheme();
+  const grid = gridColors[resolvedTheme === "light" ? "light" : "dark"];
   return (
     <Canvas
       frameloop="demand"
@@ -38,8 +46,8 @@ export function Scene(props: SceneProps) {
         infiniteGrid
         cellSize={0.1}
         sectionSize={1}
-        cellColor="#e5e5e5"
-        sectionColor="#c4c4c4"
+        cellColor={grid.cell}
+        sectionColor={grid.section}
         fadeDistance={14}
         position={[0, -0.002, 0]}
       />

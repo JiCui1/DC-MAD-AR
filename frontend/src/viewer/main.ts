@@ -4,6 +4,7 @@
 import { ApiError, api } from "../api/client";
 import type { PublicProject } from "../api/types";
 import { buildScene, slugFromLocation } from "./scene";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./viewer.css";
 
 const overlay = document.getElementById("overlay") as HTMLElement;

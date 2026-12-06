@@ -25,7 +25,11 @@ export function FormError({ error }: { error: unknown }) {
 export function Notice({ tone, children }: { tone: "error" | "success"; children: ReactNode }) {
   return (
     <Alert variant={tone === "error" ? "destructive" : "default"}>
-      {tone === "error" ? <CircleAlert /> : <CircleCheck className="text-emerald-600" />}
+      {tone === "error" ? (
+        <CircleAlert />
+      ) : (
+        <CircleCheck className="text-emerald-600 dark:text-emerald-400" />
+      )}
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   );

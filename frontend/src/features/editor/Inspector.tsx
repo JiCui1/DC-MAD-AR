@@ -156,7 +156,11 @@ function VecField({ label, hint, value, step, min, max, onChange }: VecFieldProp
   );
 }
 
-const axisColor = { x: "text-red-500", y: "text-emerald-600", z: "text-blue-500" };
+const axisColor = {
+  x: "text-red-500 dark:text-red-400",
+  y: "text-emerald-600 dark:text-emerald-400",
+  z: "text-blue-500 dark:text-blue-400",
+};
 
 /**
  * A number box that lets the user type freely ("-", "0.", "") and commits
@@ -208,7 +212,7 @@ function NumberInput({
         type="number"
         inputMode="decimal"
         aria-label={label}
-        className="w-full min-w-0 bg-transparent px-1 tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-full min-w-0 bg-transparent px-1 font-mono text-[13px] tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         value={text}
         step={step}
         min={min}

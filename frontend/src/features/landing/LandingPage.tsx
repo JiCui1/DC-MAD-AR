@@ -45,25 +45,38 @@ export function LandingPage() {
       </header>
 
       <main className="flex-1">
-        <section className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6 sm:py-32">
-          <p className="mb-4 inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground">
-            Web AR · no app required
-          </p>
-          <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-            Augmented reality, without the code
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-lg text-balance text-muted-foreground">
-            Reflect turns your 3D models into AR experiences that run in any phone browser.
-          </p>
-          <div className="mt-10 flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="h-11 px-5">
-              <Link to="/signup">
-                Create your first project <ArrowRight />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="h-11 px-5">
-              <Link to="/markers">View markers</Link>
-            </Button>
+        <section className="relative isolate overflow-hidden">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-[36rem] max-w-4xl opacity-60 blur-3xl"
+            style={{
+              background:
+                "radial-gradient(closest-side at 40% 50%, color-mix(in oklch, var(--primary) 45%, transparent), transparent), radial-gradient(closest-side at 65% 55%, color-mix(in oklch, var(--brand-accent) 30%, transparent), transparent)",
+            }}
+          />
+          <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6 sm:py-32">
+            <p className="mb-4 inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground">
+              Web AR · no app required
+            </p>
+            <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+              Augmented reality,{" "}
+              <span className="bg-linear-to-r from-primary to-brand-accent bg-clip-text text-transparent">
+                without the code
+              </span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg text-balance text-muted-foreground">
+              Reflect turns your 3D models into AR experiences that run in any phone browser.
+            </p>
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              <Button asChild size="lg" className="h-11 px-5">
+                <Link to="/signup">
+                  Create your first project <ArrowRight />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-11 px-5">
+                <Link to="/markers">View markers</Link>
+              </Button>
+            </div>
           </div>
         </section>
 

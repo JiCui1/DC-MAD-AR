@@ -90,14 +90,18 @@ Never import `httpapi` from a service, or anything internal from `domain`.
   only when used by 2+ features.
 - The editor keeps a local document in a reducer (`editorState.ts`, pure and
   unit-tested). Save sends the whole document (`PUT /api/projects/:id`).
-- UI kit: shadcn/ui (Radix, "nova" style, neutral theme, lucide icons, Geist font).
+- UI kit: shadcn/ui (Radix, "nova" style, lucide icons). Fonts: Plus Jakarta Sans
+  (`font-sans`), JetBrains Mono (`font-mono`, numeric fields and links).
   `src/components/ui/*` is generated: add components with
   `pnpm dlx shadcn@latest add <name>` (from `frontend/`) and avoid hand-editing them;
   Biome relaxes a few rules there. Compose app-level pieces (`FormField`,
   `ConfirmDialog`, `Logo`…) in `src/components/common.tsx`.
 - Styling: Tailwind utilities with the shadcn theme tokens (`bg-background`,
   `text-muted-foreground`, `bg-primary`…, defined in `src/index.css`). No ad-hoc
-  hex colours. Merge classes with `cn` from `@/lib/utils`. Toasts: `toast()` from `sonner`.
+  hex colours. Dark is the default theme (next-themes, `.dark` on `<html>`, user can
+  switch in the account menu); check both themes and add `dark:` variants for any
+  raw Tailwind colour (e.g. status greens). Palette: slate neutrals, violet
+  `primary`, cyan `brand-accent`. Merge classes with `cn` from `@/lib/utils`. Toasts: `toast()` from `sonner`.
 - Imports use the `@/` alias for `src/`.
 - Lint and format: Biome (`pnpm fmt`). TS is strict, including `noUncheckedIndexedAccess`.
 

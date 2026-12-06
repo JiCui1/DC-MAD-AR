@@ -129,7 +129,11 @@ function Editor({ project, markers }: { project: ProjectDetail; markers: Marker[
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline">
-                {published ? <Globe className="text-emerald-600" /> : <Share2 />}
+                {published ? (
+                  <Globe className="text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Share2 />
+                )}
                 {published ? "Published" : "Share"}
               </Button>
             </PopoverTrigger>
