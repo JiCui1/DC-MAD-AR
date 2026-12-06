@@ -1,27 +1,9 @@
-import { ArrowRight, Move3d, Share2, Upload } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Link, Navigate } from "react-router";
 import { useMe } from "@/api/auth";
 import { FullPageSpinner, Logo } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-
-const steps = [
-  {
-    icon: Upload,
-    title: "Upload",
-    body: "Drop in your 3D models (.glb). No conversion or plug-ins needed.",
-  },
-  {
-    icon: Move3d,
-    title: "Place",
-    body: "Pin each model to a printable marker and position it in the 3D editor.",
-  },
-  {
-    icon: Share2,
-    title: "Share",
-    body: "Publish a link or QR code. Viewers open it in their phone's browser.",
-  },
-];
+import { HowItWorks } from "./HowItWorks";
 
 export function LandingPage() {
   const { data: user, isPending } = useMe();
@@ -65,7 +47,7 @@ export function LandingPage() {
               </span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-balance text-muted-foreground">
-              Reflect turns your 3D models into AR experiences that run in any phone browser.
+              Reflect AR turns your 3D models into AR experiences that run in any phone browser.
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="h-11 px-5">
@@ -80,31 +62,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="border-t bg-muted/30">
-          <div className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:grid-cols-3 sm:px-6">
-            {steps.map((s, i) => (
-              <Card key={s.title}>
-                <CardContent className="flex flex-col gap-3">
-                  <div className="flex size-9 items-center justify-center rounded-lg border bg-background">
-                    <s.icon className="size-4" />
-                  </div>
-                  <h2 className="font-medium">
-                    <span className="text-muted-foreground">{i + 1}. </span>
-                    {s.title}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">{s.body}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
+        <HowItWorks />
       </main>
-
-      <footer className="border-t">
-        <div className="mx-auto flex h-14 max-w-6xl items-center px-4 text-sm text-muted-foreground sm:px-6">
-          Reflect, originally built at Durham College
-        </div>
-      </footer>
     </div>
   );
 }

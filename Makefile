@@ -1,4 +1,4 @@
-# Reflect: common tasks. Run `make help` for the list.
+# Reflect AR: common tasks. Run `make help` for the list.
 #
 # Settings come from the environment; a local .env file (see .env.example) is
 # loaded automatically if present.

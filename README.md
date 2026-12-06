@@ -1,6 +1,6 @@
-# Reflect
+# Reflect AR
 
-Reflect is a no-code platform for browser-based augmented reality. Upload a 3D
+Reflect AR is a no-code platform for browser-based augmented reality. Upload a 3D
 model, pin it to a printable marker, position it in the 3D editor, and share a
 link. Anyone who opens the link on a phone and points the camera at the
 printed marker sees your model in AR, with no app to install.
@@ -49,7 +49,7 @@ Configuration is entirely through environment variables; see `.env.example`.
 The core authoring and sharing flow is implemented: accounts (including email
 verification and password reset), project management, `.glb` uploads, marker
 placement and transform editing, publishing, and the browser-based AR viewer.
-The built-in marker catalog contains Hiro plus five Reflect pattern markers
+The built-in marker catalog contains Hiro plus five Reflect AR pattern markers
 (A–E); only Hiro is the standard marker commonly shown in AR.js examples.
 
 This is an early, single-server application rather than a fully validated
@@ -69,11 +69,11 @@ image tracking, GPS anchors, teams, and billing are not implemented.
 | `make lint` | Formatting, vet, Biome, TypeScript |
 | `make e2e` | Playwright browser tests against the production binary |
 
-Architecture, conventions and recipes are in [AGENTS.md](AGENTS.md). The
-rebuild rationale and roadmap (MySQL, custom markers, image tracking, GPS) are in [PLAN.md](PLAN.md).
+Architecture, conventions and recipes are in [AGENTS.md](AGENTS.md). Current
+project status and planned features are tracked in [PROGRESS.md](PROGRESS.md).
 
 ## Credits
 
-Reflect was first designed and built in 2021 by Durham College students Dana
-Carroll, Simran Garcha, Heather Grandovec and Jiahua Cui, under the guidance of
-professors Linda Cheng and Stuart Sackler. This version is a ground-up rebuild.
+Reflect AR is a ground-up rebuild of a project first designed and built in 2021
+by Durham College students Dana Carroll, Simran Garcha, Heather Grandovec and
+Jiahua Cui, under the guidance of professors Linda Cheng and Stuart Sackler.

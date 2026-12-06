@@ -140,7 +140,7 @@ func (a *API) originAllowed(r *http.Request) bool {
 }
 
 // rateLimiter is a per-key token bucket held in memory. Good enough for a
-// single instance; swap for a shared store if Reflect ever runs replicated.
+// single instance; swap for a shared store if Reflect AR ever runs replicated.
 type rateLimiter struct {
 	mu        sync.Mutex
 	buckets   map[string]*bucket

@@ -1,11 +1,11 @@
 # AGENTS.md
 
 Guide for AI agents (and humans) working in this repo. Read this first; it is
-short on purpose. Product context and the roadmap are in `PLAN.md`.
+short on purpose. Product context and the feature backlog are in `PROGRESS.md`.
 
 ## What this is
 
-Reflect is a no-code web AR authoring tool. Creators upload `.glb` models, pin
+Reflect AR is a no-code web AR authoring tool. Creators upload `.glb` models, pin
 each one to a printable marker, adjust its transform in a 3D editor, publish,
 and share a link. Viewers open the link on a phone and see the model on the
 marker (A-Frame + AR.js in the browser, no app install).
@@ -135,9 +135,10 @@ Add the `.patt` to `frontend/public/markers/` and an entry in
 `.patt` automatically.
 
 **Move to MySQL**
-See PLAN.md §9: add `dialect_mysql.go` (driver, DSN, unique-violation check),
-`migrations/mysql/` twins of every SQLite migration, a `REFLECT_DB_DRIVER`
-switch in `app.New`, and run the httpapi test suite against it.
+See `PROGRESS.md` for the MySQL backlog item. Implementation needs a MySQL
+dialect (driver, DSN, unique-violation check), `migrations/mysql/` twins of
+every SQLite migration, a `REFLECT_DB_DRIVER` switch in `app.New`, and the
+httpapi test suite run against it.
 
 ## Gotchas
 - Project previews are rendered **in the browser**, not on the server: the editor

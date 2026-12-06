@@ -211,8 +211,8 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 	}
 	s.send(ctx, mail.Message{
 		To:      user.Email,
-		Subject: "Reset your Reflect password",
-		Body: "Someone asked to reset the password for your Reflect account.\n\n" +
+		Subject: "Reset your Reflect AR password",
+		Body: "Someone asked to reset the password for your Reflect AR account.\n\n" +
 			"Reset it here (the link expires in 1 hour):\n" + s.link("/reset-password", token) + "\n\n" +
 			"If this wasn't you, you can ignore this email.",
 	})
@@ -276,8 +276,8 @@ func (s *Service) issueToken(ctx context.Context, st store.Store, userID string,
 func (s *Service) sendVerification(ctx context.Context, email, token string) {
 	s.send(ctx, mail.Message{
 		To:      email,
-		Subject: "Confirm your Reflect account",
-		Body: "Welcome to Reflect!\n\nConfirm your email address here (the link expires in 48 hours):\n" +
+		Subject: "Confirm your Reflect AR account",
+		Body: "Welcome to Reflect AR!\n\nConfirm your email address here (the link expires in 48 hours):\n" +
 			s.link("/verify-email", token),
 	})
 }

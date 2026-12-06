@@ -1,4 +1,4 @@
-// Command server runs the Reflect API and serves the built frontend.
+// Command server runs the Reflect AR API and serves the built frontend.
 package main
 
 import (

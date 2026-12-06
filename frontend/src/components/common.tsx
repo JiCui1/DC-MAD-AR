@@ -33,7 +33,7 @@ export function Logo({ to = "/", className }: { to?: string; className?: string 
       <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <ScanEye className="size-4" />
       </span>
-      <span>Reflect</span>
+      <span>Reflect AR</span>
     </Link>
   );
 }

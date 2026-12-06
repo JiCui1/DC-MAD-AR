@@ -30,7 +30,7 @@ interface RequestOptions {
 }
 
 /**
- * Calls the Reflect API. All requests are same-origin (Vite proxies /api in
+ * Calls the Reflect AR API. All requests are same-origin (Vite proxies /api in
  * development), so the session cookie is sent automatically.
  */
 export async function api<T>(

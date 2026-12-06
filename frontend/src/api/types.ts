@@ -1,4 +1,4 @@
-// Wire types for the Reflect API. This file mirrors backend/internal/httpapi/dto.go;
+// Wire types for the Reflect AR API. This file mirrors backend/internal/httpapi/dto.go;
 // change both together.
 
 export interface User {

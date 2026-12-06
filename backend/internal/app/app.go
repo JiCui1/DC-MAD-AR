@@ -20,7 +20,7 @@ import (
 	"github.com/JiCui1/reflect/internal/web"
 )
 
-// App is a fully wired Reflect server.
+// App is a fully wired Reflect AR server.
 type App struct {
 	Auth     *auth.Service
 	Projects *projects.Service

@@ -1,6 +1,6 @@
 package domain
 
-// MarkerPreset is a printable AR.js pattern marker that ships with Reflect.
+// MarkerPreset is a printable AR.js pattern marker that ships with Reflect AR.
 // The pattern files live in frontend/public/markers/; this catalog is the single
 // source of truth and is served to the frontend via GET /api/markers.
 type MarkerPreset struct {

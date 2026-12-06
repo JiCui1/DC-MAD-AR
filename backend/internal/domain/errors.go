@@ -1,4 +1,4 @@
-// Package domain holds Reflect's entities, validation rules and error values.
+// Package domain holds Reflect AR's entities, validation rules and error values.
 // It has no I/O and imports no other internal package; everything else depends on it.
 package domain
 

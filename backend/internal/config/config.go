@@ -45,7 +45,7 @@ func Load() (Config, error) {
 		SMTPHost:   str("REFLECT_SMTP_HOST", ""),
 		SMTPUser:   str("REFLECT_SMTP_USER", ""),
 		SMTPPass:   str("REFLECT_SMTP_PASS", ""),
-		SMTPFrom:   str("REFLECT_SMTP_FROM", "Reflect <no-reply@localhost>"),
+		SMTPFrom:   str("REFLECT_SMTP_FROM", "Reflect AR <no-reply@localhost>"),
 		LogFormat:  str("REFLECT_LOG_FORMAT", "text"),
 	}
 

@@ -12,6 +12,18 @@ body,
   height: 100%;
 }
 
+/* Landing page "How it works" animations. */
+@keyframes rail-pulse {
+  0% { top: -6rem; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+@keyframes fill-bar {
+  0% { transform: scaleX(0); }
+  60%, 100% { transform: scaleX(1); }
+}
+
 @media print {
   .no-print {
     display: none !important;

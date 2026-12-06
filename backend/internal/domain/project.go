@@ -9,7 +9,7 @@ import (
 )
 
 // TrackingMode is how a project's content is placed in the real world.
-// Only "marker" exists today; "image" and "location" are planned (see PLAN.md §9).
+// Only "marker" exists today; "image" and "location" are future backlog items.
 type TrackingMode string
 
 const TrackingMarker TrackingMode = "marker"

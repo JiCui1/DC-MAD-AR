@@ -24,10 +24,10 @@ export function LoginPage() {
   return (
     <AuthCard
       title="Welcome back"
-      description="Log in to your Reflect account."
+      description="Log in to your Reflect AR account."
       footer={
         <>
-          New to Reflect?{" "}
+          New to Reflect AR?{" "}
           <Link
             to="/signup"
             className="font-medium text-foreground underline-offset-4 hover:underline"
