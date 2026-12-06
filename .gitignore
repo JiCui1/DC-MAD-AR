@@ -10,6 +10,8 @@
 # Frontend
 node_modules/
 frontend/dist/
+frontend/e2e/.data/
+frontend/e2e/.results/
 
 # Built frontend embedded into the Go binary (keep the placeholder)
 backend/internal/web/dist/*

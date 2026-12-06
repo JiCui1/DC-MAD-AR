@@ -47,7 +47,7 @@ is discarded entirely; only the marker pattern files and the logo are carried ov
 | 3D editor | three.js via `@react-three/fiber` + `@react-three/drei` | GLB loading, orbit controls and transform gizmos out of the box. |
 | AR viewer | A-Frame 1.4 + AR.js 3.4 (pinned, CDN) in a separate lightweight page | The proven web AR stack for pattern markers. Kept out of the React bundle because A-Frame owns the DOM and camera. |
 | Lint / format | Go: `gofmt` + `go vet`. TS: **Biome** | One fast tool per language, with zero config debates. |
-| Tests | Go: `testing` + `httptest` against in-memory SQLite. TS: Vitest | Whole-API tests run in about a second without external services. |
+| Tests | Go: `testing` + `httptest` against a temp-file SQLite. TS: Vitest. E2E: Playwright against the real binary | Whole-API tests run in about a second without external services; one browser test covers the full journey. |
 
 ---
 
@@ -162,7 +162,7 @@ That removes the original's fragile parallel-array form posts and keeps saves at
 |---|---|
 | DB password, Gmail app password and JWT secret hardcoded and committed | All config comes from env (`.env` is git-ignored). No signing secrets are needed at all. **Action for you: rotate or revoke the old Atlas user and Gmail app password; they remain in git history.** |
 | Password reset by email address alone (account takeover) | Random single-use, expiring, hashed reset tokens. Using one revokes all sessions. |
-| No ownership checks on projects | Every project query is scoped by `owner_id`. A non-owner gets `404` (doesn't leak existence). |
+| No ownership checks on projects | Every project operation goes through one ownership check (`projects.Service.loadOwned`). A non-owner gets `404` (doesn't leak existence). |
 | Path traversal through upload filename and project ID | Storage keys are server-generated. The user's filename is metadata only. |
 | Uploads of any type and size | `.glb` magic-byte check plus a size limit (default 50 MB). |
 | Hung requests on a bad JWT, double responses, unawaited saves | Covered by tests. Every handler has exactly one response path. |
@@ -180,8 +180,9 @@ That removes the original's fragile parallel-array form posts and keeps saves at
 /                       landing (logged out) → redirects to /projects when logged in
 /login /signup /forgot-password /reset-password?token= /verify-email?token=
 /projects               dashboard: cards, create, delete
-/projects/:id           editor
-viewer.html?p=:slug     AR viewer (also served at /v/:slug by the backend)
+/projects/:id           editor (lazy-loaded: it carries three.js)
+/markers                printable marker sheet (public)
+/v/:slug                AR viewer (viewer.html; also ?p=:slug)
 ```
 
 **Editor (the core screen)**
@@ -205,7 +206,8 @@ and a "camera permission needed" message.
 
 - `make dev`: Go API on `:8080` + Vite on `:5173` (proxying `/api`). SQLite file in `./data/`.
   The dev mailer prints verification and reset links to the console.
-- `make test`: Go tests (service + HTTP level, in-memory SQLite) and Vitest.
+- `make test`: Go tests (service + HTTP level, temp-file SQLite) and Vitest.
+- `make e2e`: Playwright drives the production binary through signup → publish → viewer.
 - `make lint`: `gofmt -l`, `go vet`, Biome, `tsc --noEmit`.
 - `make build`: builds the frontend into `backend/internal/web/dist`, then a single Go binary at `bin/reflect`.
 - `AGENTS.md` covers the architecture rules, then recipes: "add an endpoint", "add a
@@ -220,7 +222,8 @@ and a "camera permission needed" message.
 
 1. **MySQL**: add `migrations/mysql/`, register the `go-sql-driver/mysql` driver, select by
    `REFLECT_DB_DRIVER`. `sqlstore` SQL is already portable. Run the store test suite against both.
-2. **Custom markers**: upload any image, then generate the `.patt` and printable marker in the browser.
+2. **Custom markers**: upload any image, then generate the `.patt` and printable marker in the browser
+   (printable images are already rendered client-side from `.patt` data; see `frontend/src/lib/patt.ts`).
 3. **Image tracking**: MindAR image targets compiled in the browser; `tracking_mode = 'image'`.
 4. **GPS anchors**: `tracking_mode = 'location'` with lat/lng per anchor (AR.js location-based).
 5. **More asset kinds**: video and image planes (`assets.content_type` already recorded).
@@ -228,7 +231,7 @@ and a "camera permission needed" message.
 
 ---
 
-## 10. Execution order
+## 10. Execution order (all done, Dec 2026)
 
 1. Remove the legacy code. Keep the marker `.patt` files and the logo.
 2. Backend skeleton: config, domain, migrations, sqlstore, blob, mail, wiring, healthz.
@@ -238,3 +241,17 @@ and a "camera permission needed" message.
 6. Editor (3D canvas, gizmo, panels, save/publish/share).
 7. AR viewer page + `/v/:slug` route + SPA embedding in the Go binary.
 8. `AGENTS.md`, README, Makefile, `.env.example`; make sure `make lint test build` is green.
+
+---
+
+## 11. Status and known limitations
+
+- All of §10 is implemented; `make lint test e2e` is green.
+- Pattern-marker detection on real phones has not been checked by hand yet. The
+  e2e suite checks that the viewer builds the scene and starts a (fake) camera,
+  but not that a physical marker is recognised.
+- The AR viewer depends on two CDN scripts (pinned with SRI). Self-host them if
+  the deployment must work offline.
+- The rate limiter is in-memory (per instance), which is fine for a single server.
+- Password-reset email is sent synchronously, so response timing could in theory
+  reveal whether an account exists. Move sending to a background queue if that matters.
