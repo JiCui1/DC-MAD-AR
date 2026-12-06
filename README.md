@@ -1,7 +1,5 @@
 # Reflect
 
-![Reflect logo](frontend/public/logo.png)
-
 Reflect is a no-code platform for browser-based augmented reality. Upload a 3D
 model, pin it to a printable marker, position it in the 3D editor, and share a
 link. Anyone who opens the link on a phone and points the camera at the
