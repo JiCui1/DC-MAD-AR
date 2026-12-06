@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Brand pink, carried over from the original Reflect identity. */
+  --color-brand-50: #fdf2fa;
+  --color-brand-100: #fbe6f6;
+  --color-brand-200: #f8ccec;
+  --color-brand-300: #f3a3dc;
+  --color-brand-400: #ec6cc4;
+  --color-brand-500: #e042ab;
+  --color-brand-600: #c9268d;
+  --color-brand-700: #a81a72;
+  --color-brand-800: #8b195e;
+  --color-brand-900: #741a50;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-zinc-50 text-zinc-900 antialiased;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,101 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, uploadFile } from "./client";
+import type { Asset, Marker, ProjectDetail, ProjectSummary, SaveProjectRequest } from "./types";
+
+export const projectKeys = {
+  all: ["projects"] as const,
+  list: () => [...projectKeys.all, "list"] as const,
+  detail: (id: string) => [...projectKeys.all, "detail", id] as const,
+};
+
+export function useMarkers() {
+  return useQuery({
+    queryKey: ["markers"],
+    queryFn: ({ signal }) => api<Marker[]>("/markers", { signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function useProjects() {
+  return useQuery({
+    queryKey: projectKeys.list(),
+    queryFn: ({ signal }) => api<ProjectSummary[]>("/projects", { signal }),
+  });
+}
+
+export function useProject(id: string) {
+  return useQuery({
+    queryKey: projectKeys.detail(id),
+    queryFn: ({ signal }) => api<ProjectDetail>(`/projects/${id}`, { signal }),
+  });
+}
+
+export function useCreateProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (title: string) =>
+      api<ProjectDetail>("/projects", { method: "POST", body: { title } }),
+    onSuccess: (p) => {
+      qc.setQueryData(projectKeys.detail(p.id), p);
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}
+
+export function useDeleteProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/projects/${id}`, { method: "DELETE" }),
+    onSuccess: (_d, id) => {
+      qc.removeQueries({ queryKey: projectKeys.detail(id) });
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}
+
+export function useSaveProject(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (doc: SaveProjectRequest) =>
+      api<ProjectDetail>(`/projects/${id}`, { method: "PUT", body: doc }),
+    onSuccess: (p) => {
+      qc.setQueryData(projectKeys.detail(id), p);
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}
+
+export function useUploadAsset(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, onProgress }: { file: File; onProgress?: (f: number) => void }) =>
+      uploadFile<Asset>(`/projects/${projectId}/assets`, file, onProgress),
+    onSuccess: (asset) => {
+      qc.setQueryData<ProjectDetail>(projectKeys.detail(projectId), (p) =>
+        p ? { ...p, assets: [...p.assets, asset] } : p,
+      );
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}
+
+export function useDeleteAsset(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (assetId: string) =>
+      api<void>(`/projects/${projectId}/assets/${assetId}`, { method: "DELETE" }),
+    onSuccess: (_d, assetId) => {
+      // The server also deletes anchors that used the asset.
+      qc.setQueryData<ProjectDetail>(projectKeys.detail(projectId), (p) =>
+        p
+          ? {
+              ...p,
+              assets: p.assets.filter((a) => a.id !== assetId),
+              anchors: p.anchors.filter((a) => a.assetId !== assetId),
+            }
+          : p,
+      );
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}
