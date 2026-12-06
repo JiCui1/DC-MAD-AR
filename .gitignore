@@ -1,1 +1,21 @@
-/node_modules
+# Local data (SQLite database, uploaded files)
+/data/
+/bin/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Built frontend embedded into the Go binary (keep the placeholder)
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+
+# OS / editor
+.DS_Store
+*.log
+coverage/
