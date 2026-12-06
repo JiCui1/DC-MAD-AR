@@ -30,6 +30,7 @@ import {
 import { Inspector } from "./Inspector";
 import { type GizmoMode, Scene } from "./Scene";
 import { SharePanel } from "./SharePanel";
+import { useProjectThumbnail } from "./thumbnail";
 
 export function EditorPage() {
   const { id = "" } = useParams();
@@ -60,6 +61,7 @@ function Editor({ project, markers }: { project: ProjectDetail; markers: Marker[
   const [state, dispatch] = useReducer(editorReducer, project, initEditorState);
   const [mode, setMode] = useState<GizmoMode>("translate");
   const save = useSaveProject(project.id);
+  useProjectThumbnail(project, markers);
   const { data: user } = useMe();
   const dirty = isDirty(state);
   const anchor = selectedAnchor(state);

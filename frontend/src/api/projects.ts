@@ -99,3 +99,25 @@ export function useDeleteAsset(projectId: string) {
     },
   });
 }
+
+/** Replaces the project's preview PNG, or removes it when given null. */
+export function useUpdateThumbnail(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (png: Blob | null) => {
+      const path = `/projects/${projectId}/thumbnail`;
+      if (!png) {
+        await api<void>(path, { method: "DELETE" });
+        return null;
+      }
+      const res = await api<{ thumbnailUrl: string | null }>(path, { method: "PUT", body: png });
+      return res.thumbnailUrl;
+    },
+    onSuccess: (thumbnailUrl) => {
+      qc.setQueryData<ProjectDetail>(projectKeys.detail(projectId), (p) =>
+        p ? { ...p, thumbnailUrl } : p,
+      );
+      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+    },
+  });
+}

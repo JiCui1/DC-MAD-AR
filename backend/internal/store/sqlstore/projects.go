@@ -2,27 +2,31 @@ package sqlstore
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/JiCui1/reflect/internal/domain"
 )
 
-const projectColumns = `id, owner_id, title, slug, tracking_mode, published, created_at, updated_at`
+const projectColumns = `id, owner_id, title, slug, tracking_mode, published, thumbnail_updated_at, created_at, updated_at`
 
 func scanProjectInto(row interface{ Scan(...any) error }, p *domain.Project, extra ...any) error {
 	var mode string
-	dest := append([]any{&p.ID, &p.OwnerID, &p.Title, &p.Slug, &mode, &p.Published, &p.CreatedAt, &p.UpdatedAt}, extra...)
+	var thumb sql.NullTime
+	dest := append([]any{&p.ID, &p.OwnerID, &p.Title, &p.Slug, &mode, &p.Published, &thumb, &p.CreatedAt, &p.UpdatedAt}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return err
 	}
 	p.TrackingMode = domain.TrackingMode(mode)
+	p.ThumbnailAt = timePtr(thumb)
 	p.CreatedAt, p.UpdatedAt = p.CreatedAt.UTC(), p.UpdatedAt.UTC()
 	return nil
 }
 
 func (s *Store) CreateProject(ctx context.Context, p *domain.Project) error {
 	_, err := s.q.ExecContext(ctx,
-		`INSERT INTO projects (`+projectColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.OwnerID, p.Title, p.Slug, string(p.TrackingMode), p.Published, p.CreatedAt.UTC(), p.UpdatedAt.UTC())
+		`INSERT INTO projects (`+projectColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.OwnerID, p.Title, p.Slug, string(p.TrackingMode), p.Published, nullTime(p.ThumbnailAt), p.CreatedAt.UTC(), p.UpdatedAt.UTC())
 	return s.mapErr(err)
 }
 
@@ -76,4 +80,8 @@ func (s *Store) UpdateProject(ctx context.Context, p *domain.Project) error {
 
 func (s *Store) DeleteProject(ctx context.Context, id string) error {
 	return s.execOne(ctx, `DELETE FROM projects WHERE id = ?`, id)
+}
+
+func (s *Store) SetProjectThumbnail(ctx context.Context, id string, at *time.Time) error {
+	return s.execOne(ctx, `UPDATE projects SET thumbnail_updated_at = ? WHERE id = ?`, nullTime(at), id)
 }

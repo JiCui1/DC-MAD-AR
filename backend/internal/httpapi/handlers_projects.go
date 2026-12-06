@@ -164,3 +164,35 @@ func (a *API) publicProject(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	writeJSON(w, http.StatusOK, toPublicProjectDTO(d))
 }
+
+// putThumbnail takes the raw PNG as the request body.
+func (a *API) putThumbnail(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, domain.MaxThumbnailBytes+1)
+	at, err := a.projects.SetThumbnail(r.Context(), currentUser(r), r.PathValue("id"), r.Body)
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, thumbnailDTO{ThumbnailURL: thumbnailURL(r.PathValue("id"), at)})
+}
+
+func (a *API) deleteThumbnail(w http.ResponseWriter, r *http.Request) {
+	if err := a.projects.DeleteThumbnail(r.Context(), currentUser(r), r.PathValue("id")); err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) getThumbnail(w http.ResponseWriter, r *http.Request) {
+	obj, err := a.projects.OpenThumbnail(r.Context(), currentUser(r), r.PathValue("id"))
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	defer obj.Close()
+	w.Header().Set("Content-Type", "image/png")
+	// URLs carry ?v=<updated time>, so a cached copy is never stale.
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	http.ServeContent(w, r, "", obj.ModTime, obj)
+}

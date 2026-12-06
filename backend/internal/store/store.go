@@ -60,6 +60,9 @@ type Projects interface {
 	GetProjectBySlug(ctx context.Context, slug string) (*domain.Project, error)
 	ListProjectsByOwner(ctx context.Context, ownerID string) ([]domain.ProjectSummary, error)
 	UpdateProject(ctx context.Context, p *domain.Project) error
+	// SetProjectThumbnail records when the preview image changed (nil: removed).
+	// It does not bump updated_at: previews are derived, not edits.
+	SetProjectThumbnail(ctx context.Context, id string, at *time.Time) error
 	DeleteProject(ctx context.Context, id string) error
 }
 

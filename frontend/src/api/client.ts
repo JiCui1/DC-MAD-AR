@@ -24,7 +24,7 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 interface RequestOptions {
   method?: Method;
-  /** JSON-serialised unless it is FormData. */
+  /** JSON-serialised unless it is FormData or a Blob (sent raw with its type). */
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -40,6 +40,9 @@ export async function api<T>(
   const headers: Record<string, string> = { Accept: "application/json" };
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
+    payload = body;
+  } else if (body instanceof Blob) {
+    headers["Content-Type"] = body.type || "application/octet-stream";
     payload = body;
   } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";

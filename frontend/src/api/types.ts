@@ -27,6 +27,8 @@ export interface Project {
   trackingMode: "marker";
   published: boolean;
   shareUrl: string;
+  /** Preview image (versioned URL), or null if none has been rendered yet. */
+  thumbnailUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -512,6 +512,71 @@ func TestDeleteProjectRemovesFiles(t *testing.T) {
 	expect(t, c.do("GET", "/api/projects/"+p.ID, nil), 404)
 }
 
+func (c *client) putThumbnail(projectID string, body []byte) resp {
+	c.e.t.Helper()
+	req, _ := http.NewRequest(http.MethodPut, c.e.srv.URL+"/api/projects/"+projectID+"/thumbnail", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "image/png")
+	return c.send(req)
+}
+
+func TestProjectThumbnail(t *testing.T) {
+	e := newEnv(t)
+	c := e.signup("thumb@example.com")
+	p := c.createProject("Gallery")
+	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{1}, 64)...)
+
+	thumbURL := func() *string {
+		r := c.do("GET", "/api/projects", nil)
+		expect(t, r, 200)
+		var list []struct {
+			ThumbnailURL *string `json:"thumbnailUrl"`
+		}
+		r.json(t, &list)
+		return list[0].ThumbnailURL
+	}
+	if u := thumbURL(); u != nil {
+		t.Fatalf("new project has thumbnail %q", *u)
+	}
+	expect(t, c.do("GET", "/api/projects/"+p.ID+"/thumbnail", nil), 404)
+
+	// Only PNGs, within the size limit.
+	expect(t, c.putThumbnail(p.ID, []byte("GIF89a not a png")), 422)
+	expect(t, c.putThumbnail(p.ID, append(png, make([]byte, 2<<20)...)), 413)
+
+	r := c.putThumbnail(p.ID, png)
+	expect(t, r, 200)
+	var out struct {
+		ThumbnailURL string `json:"thumbnailUrl"`
+	}
+	r.json(t, &out)
+	if u := thumbURL(); u == nil || *u != out.ThumbnailURL {
+		t.Fatalf("list thumbnailUrl = %v, want %q", u, out.ThumbnailURL)
+	}
+	got := c.do("GET", out.ThumbnailURL, nil)
+	expect(t, got, 200)
+	if got.header.Get("Content-Type") != "image/png" || !bytes.Equal(got.body, png) {
+		t.Fatalf("thumbnail content mismatch: %s", got.header.Get("Content-Type"))
+	}
+
+	// Private to the owner.
+	other := e.signup("other-thumb@example.com")
+	expect(t, other.do("GET", out.ThumbnailURL, nil), 404)
+	expect(t, other.putThumbnail(p.ID, png), 404)
+
+	expect(t, c.do("DELETE", "/api/projects/"+p.ID+"/thumbnail", nil), 204)
+	if u := thumbURL(); u != nil {
+		t.Fatalf("thumbnail still set after delete: %q", *u)
+	}
+	expect(t, c.do("GET", "/api/projects/"+p.ID+"/thumbnail", nil), 404)
+
+	// Deleting the project removes the image file too.
+	expect(t, c.putThumbnail(p.ID, png), 200)
+	expect(t, c.do("DELETE", "/api/projects/"+p.ID, nil), 204)
+	if entries, _ := os.ReadDir(filepath.Join(e.blobDir, "projects", p.ID)); len(entries) != 0 {
+		t.Fatalf("files left behind: %v", entries)
+	}
+}
+
 // ---- cross-cutting ----------------------------------------------------------
 
 func TestCrossOriginWritesBlocked(t *testing.T) {

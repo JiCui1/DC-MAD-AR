@@ -82,6 +82,9 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/projects/{id}", a.requireUser(a.deleteProject))
 	mux.HandleFunc("POST /api/projects/{id}/assets", a.requireUser(a.uploadAsset))
 	mux.HandleFunc("DELETE /api/projects/{id}/assets/{assetId}", a.requireUser(a.deleteAsset))
+	mux.HandleFunc("GET /api/projects/{id}/thumbnail", a.requireUser(a.getThumbnail))
+	mux.HandleFunc("PUT /api/projects/{id}/thumbnail", a.requireUser(a.putThumbnail))
+	mux.HandleFunc("DELETE /api/projects/{id}/thumbnail", a.requireUser(a.deleteThumbnail))
 
 	mux.HandleFunc("GET /api/assets/{id}/content", a.assetContent)
 	mux.HandleFunc("GET /api/public/projects/{slug}", a.publicProject)

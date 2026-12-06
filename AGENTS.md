@@ -108,7 +108,8 @@ Never import `httpapi` from a service, or anything internal from `domain`.
 ### AR coordinate contract (editor ⇄ viewer)
 A marker is a 1×1 square in the XZ plane, +Y up. Anchor `position` is in marker
 widths, `rotation` is Euler XYZ in **degrees**, and `scale` multiplies the raw glTF
-scene. `features/editor/Scene.tsx` and `viewer/scene.ts` must agree; change both together.
+scene. `features/editor/Scene.tsx`, `viewer/scene.ts` and the dashboard preview renderer
+(`features/editor/renderThumbnail.ts`) must agree; change them together.
 
 ## Recipes
 
@@ -139,6 +140,9 @@ See PLAN.md §9: add `dialect_mysql.go` (driver, DSN, unique-violation check),
 switch in `app.New`, and run the httpapi test suite against it.
 
 ## Gotchas
+- Project previews are rendered **in the browser**, not on the server: the editor
+  re-renders a PNG whenever the saved first anchor (or first asset) changes and
+  `PUT`s it to `/api/projects/:id/thumbnail` (`features/editor/thumbnail.ts`).
 - The embedded frontend is `backend/internal/web/dist/` (git-ignored except
   `.gitkeep`). `go build` works without it; the server then shows a "frontend
   not built" hint. `make build` fills it.

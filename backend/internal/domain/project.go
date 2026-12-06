@@ -22,8 +22,10 @@ type Project struct {
 	Slug         string // public share identifier, stable for the project's lifetime
 	TrackingMode TrackingMode
 	Published    bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// ThumbnailAt is when the preview image was last set; nil if there is none.
+	ThumbnailAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // ProjectSummary is a project plus counts, for list views.
@@ -70,6 +72,7 @@ type Anchor struct {
 
 const (
 	TitleMaxLen          = 100
+	MaxThumbnailBytes    = 2 << 20
 	MaxAnchorsPerProject = 20
 	MaxAssetsPerProject  = 50
 	// Bounds keep transforms sane; markers are ~1 unit wide in A-Frame.

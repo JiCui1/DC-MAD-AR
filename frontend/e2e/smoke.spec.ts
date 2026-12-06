@@ -81,6 +81,12 @@ test("create, edit, publish and view a project", async ({ page, context }) => {
   await page.goto("/projects");
   await expect(page.getByText("E2E Gallery")).toBeVisible();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
+  // The editor rendered and uploaded a preview of the placed model.
+  const thumb = page.locator('img[src*="/thumbnail?v="]');
+  await expect(thumb).toBeVisible();
+  await expect
+    .poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBe(800);
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/$/);

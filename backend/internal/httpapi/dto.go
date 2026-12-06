@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/JiCui1/reflect/internal/domain"
@@ -36,6 +37,7 @@ type projectDTO struct {
 	TrackingMode string    `json:"trackingMode"`
 	Published    bool      `json:"published"`
 	ShareURL     string    `json:"shareUrl"`
+	ThumbnailURL *string   `json:"thumbnailUrl"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
 }
@@ -143,8 +145,22 @@ func (a *API) toProjectDTO(p *domain.Project) projectDTO {
 	return projectDTO{
 		ID: p.ID, Title: p.Title, Slug: p.Slug, TrackingMode: string(p.TrackingMode),
 		Published: p.Published, ShareURL: a.baseURL + "/v/" + p.Slug,
-		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		ThumbnailURL: thumbnailURL(p.ID, p.ThumbnailAt),
+		CreatedAt:    p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}
+}
+
+// thumbnailURL is versioned by the update time so browsers can cache it.
+func thumbnailURL(projectID string, at *time.Time) *string {
+	if at == nil {
+		return nil
+	}
+	u := fmt.Sprintf("/api/projects/%s/thumbnail?v=%d", projectID, at.UnixMilli())
+	return &u
+}
+
+type thumbnailDTO struct {
+	ThumbnailURL *string `json:"thumbnailUrl"`
 }
 
 func (a *API) toProjectDetailDTO(d *domain.ProjectDetail) projectDetailDTO {

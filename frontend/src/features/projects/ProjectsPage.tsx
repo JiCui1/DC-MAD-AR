@@ -104,8 +104,17 @@ function ProjectCard({ project: p }: { project: ProjectSummary }) {
   return (
     <li>
       <Card className="group relative gap-0 overflow-hidden p-0 transition-shadow hover:shadow-md">
-        <div className="flex aspect-[16/9] items-center justify-center border-b bg-muted/50 text-muted-foreground">
-          <Box className="size-10 stroke-1 transition-transform group-hover:scale-105" />
+        <div className="flex aspect-[16/9] items-center justify-center overflow-hidden border-b bg-linear-to-b from-muted/20 to-muted/70 text-muted-foreground">
+          {p.thumbnailUrl ? (
+            <img
+              src={p.thumbnailUrl}
+              alt=""
+              loading="lazy"
+              className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <Box className="size-10 stroke-1 transition-transform group-hover:scale-105" />
+          )}
         </div>
         <div className="flex flex-col gap-1.5 p-4">
           <div className="flex items-center justify-between gap-2">
@@ -114,9 +123,7 @@ function ProjectCard({ project: p }: { project: ProjectSummary }) {
                 {p.title}
               </Link>
             </h2>
-            <Badge variant={p.published ? "default" : "secondary"} className="shrink-0">
-              {p.published ? "Published" : "Draft"}
-            </Badge>
+            <StatusBadge published={p.published} />
           </div>
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
@@ -175,5 +182,20 @@ function ProjectCard({ project: p }: { project: ProjectSummary }) {
         }
       />
     </li>
+  );
+}
+
+/** Live projects get a green "Published" pill; drafts a neutral grey one. */
+function StatusBadge({ published }: { published: boolean }) {
+  return published ? (
+    <Badge className="shrink-0 gap-1.5 border-emerald-600/20 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-400">
+      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+      Published
+    </Badge>
+  ) : (
+    <Badge variant="secondary" className="shrink-0 gap-1.5 text-muted-foreground">
+      <span className="size-1.5 rounded-full bg-current opacity-60" aria-hidden />
+      Draft
+    </Badge>
   );
 }

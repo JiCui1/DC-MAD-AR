@@ -177,10 +177,71 @@ func (s *Service) Delete(ctx context.Context, user *domain.User, projectID strin
 	}
 	// Files go after the commit: a failed delete leaves an orphan file (logged),
 	// never a row pointing at a missing file.
+	keys = append(keys, thumbnailKey(projectID))
 	for _, k := range keys {
 		s.deleteBlob(ctx, k)
 	}
 	return nil
+}
+
+var pngMagic = []byte("\x89PNG\r\n\x1a\n")
+
+func thumbnailKey(projectID string) string {
+	return fmt.Sprintf("projects/%s/thumbnail.png", projectID)
+}
+
+// SetThumbnail stores the project's preview image (a PNG rendered by the editor).
+func (s *Service) SetThumbnail(ctx context.Context, user *domain.User, projectID string, r io.Reader) (*time.Time, error) {
+	p, err := s.loadOwned(ctx, s.store, user, projectID)
+	if err != nil {
+		return nil, err
+	}
+	br := bufio.NewReader(r)
+	magic, err := br.Peek(len(pngMagic))
+	if err != nil || !bytes.Equal(magic, pngMagic) {
+		return nil, &domain.ValidationError{Fields: map[string]string{"file": "Thumbnail must be a PNG image"}}
+	}
+	key := thumbnailKey(p.ID)
+	if _, err := s.blobs.Put(ctx, key, &limitReader{r: br, remaining: domain.MaxThumbnailBytes}); err != nil {
+		if errors.Is(err, domain.ErrTooLarge) {
+			return nil, domain.ErrTooLarge
+		}
+		return nil, fmt.Errorf("store thumbnail: %w", err)
+	}
+	now := s.now().UTC()
+	if err := s.store.SetProjectThumbnail(ctx, p.ID, &now); err != nil {
+		return nil, err
+	}
+	return &now, nil
+}
+
+// DeleteThumbnail removes the project's preview image, if any.
+func (s *Service) DeleteThumbnail(ctx context.Context, user *domain.User, projectID string) error {
+	p, err := s.loadOwned(ctx, s.store, user, projectID)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SetProjectThumbnail(ctx, p.ID, nil); err != nil {
+		return err
+	}
+	s.deleteBlob(ctx, thumbnailKey(p.ID))
+	return nil
+}
+
+// OpenThumbnail opens the preview image of a project the user owns.
+func (s *Service) OpenThumbnail(ctx context.Context, user *domain.User, projectID string) (*blob.Object, error) {
+	p, err := s.loadOwned(ctx, s.store, user, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if p.ThumbnailAt == nil {
+		return nil, domain.ErrNotFound
+	}
+	obj, err := s.blobs.Open(ctx, thumbnailKey(p.ID))
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, domain.ErrNotFound
+	}
+	return obj, err
 }
 
 // UploadAsset stores a .glb model in the project. r is read up to the size limit.
