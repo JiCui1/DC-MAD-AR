@@ -51,7 +51,7 @@ cmd/server/    main: config, app.New, http.Server, graceful shutdown
 frontend/src/
   api/         client.ts (fetch + ApiError), types.ts (mirrors dto.go), auth.ts / projects.ts (query hooks)
   app/         router.tsx (all routes), layout.tsx (layouts, guards, error page)
-  components/  shared primitives (ui.tsx, MarkerImage.tsx)
+  components/  ui/ (shadcn-generated), common.tsx (app compositions), MarkerImage.tsx
   features/    one folder per feature: auth, landing, projects, editor
   lib/         framework-free helpers (patt.ts marker rendering, format.ts)
   viewer/      AR viewer entry (viewer.html): plain TS, builds the A-Frame scene
@@ -90,7 +90,15 @@ Never import `httpapi` from a service, or anything internal from `domain`.
   only when used by 2+ features.
 - The editor keeps a local document in a reducer (`editorState.ts`, pure and
   unit-tested). Save sends the whole document (`PUT /api/projects/:id`).
-- Styling: Tailwind utility classes. Brand colours are `brand-*` (see `src/index.css`).
+- UI kit: shadcn/ui (Radix, "nova" style, neutral theme, lucide icons, Geist font).
+  `src/components/ui/*` is generated: add components with
+  `pnpm dlx shadcn@latest add <name>` (from `frontend/`) and avoid hand-editing them;
+  Biome relaxes a few rules there. Compose app-level pieces (`FormField`,
+  `ConfirmDialog`, `Logo`…) in `src/components/common.tsx`.
+- Styling: Tailwind utilities with the shadcn theme tokens (`bg-background`,
+  `text-muted-foreground`, `bg-primary`…, defined in `src/index.css`). No ad-hoc
+  hex colours. Merge classes with `cn` from `@/lib/utils`. Toasts: `toast()` from `sonner`.
+- Imports use the `@/` alias for `src/`.
 - Lint and format: Biome (`pnpm fmt`). TS is strict, including `noUncheckedIndexedAccess`.
 
 ### AR coordinate contract (editor ⇄ viewer)

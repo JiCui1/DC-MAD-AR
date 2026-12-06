@@ -1,9 +1,33 @@
+import { Box, ExternalLink, Link2, MoreHorizontal, PencilLine, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { errorMessage } from "../../api/client";
-import { useCreateProject, useDeleteProject, useProjects } from "../../api/projects";
-import type { ProjectSummary } from "../../api/types";
-import { Alert, Button, Card, FullPageSpinner } from "../../components/ui";
-import { formatRelative } from "../../lib/format";
+import { toast } from "sonner";
+import { errorMessage } from "@/api/client";
+import { useCreateProject, useDeleteProject, useProjects } from "@/api/projects";
+import type { ProjectSummary } from "@/api/types";
+import { ConfirmDialog } from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { formatRelative } from "@/lib/format";
+import { Notice } from "../auth/shared";
 
 export function ProjectsPage() {
   const { data: projects, isPending, error } = useProjects();
@@ -11,36 +35,52 @@ export function ProjectsPage() {
   const navigate = useNavigate();
 
   function onCreate() {
-    create.mutate("", { onSuccess: (p) => navigate(`/projects/${p.id}`) });
+    create.mutate("", {
+      onSuccess: (p) => navigate(`/projects/${p.id}`),
+      onError: (err) => toast.error(errorMessage(err)),
+    });
   }
 
+  const newButton = (label: string) => (
+    <Button onClick={onCreate} disabled={create.isPending}>
+      {create.isPending ? <Spinner /> : <Plus />}
+      {label}
+    </Button>
+  );
+
   return (
-    <div>
-      <div className="mb-8 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Your projects</h1>
-        <Button onClick={onCreate} loading={create.isPending}>
-          New project
-        </Button>
-      </div>
-      {create.isError && (
-        <div className="mb-4">
-          <Alert>{errorMessage(create.error)}</Alert>
-        </div>
-      )}
-      {isPending ? (
-        <FullPageSpinner />
-      ) : error ? (
-        <Alert>{errorMessage(error)}</Alert>
-      ) : projects.length === 0 ? (
-        <Card className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <h2 className="text-lg font-semibold">No projects yet</h2>
-          <p className="max-w-sm text-sm text-zinc-500">
-            A project is one AR experience: a set of 3D models, each pinned to a printable marker.
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Each project is one AR experience: 3D models pinned to printable markers.
           </p>
-          <Button onClick={onCreate} loading={create.isPending} className="mt-2">
-            Create your first project
-          </Button>
-        </Card>
+        </div>
+        {projects && projects.length > 0 && newButton("New project")}
+      </div>
+
+      {isPending ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-52 rounded-xl" />
+          ))}
+        </div>
+      ) : error ? (
+        <Notice tone="error">{errorMessage(error)}</Notice>
+      ) : projects.length === 0 ? (
+        <Empty className="border border-dashed bg-background">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Box />
+            </EmptyMedia>
+            <EmptyTitle>No projects yet</EmptyTitle>
+            <EmptyDescription>
+              Upload a 3D model, pin it to a marker, and share it as an AR experience.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>{newButton("Create your first project")}</EmptyContent>
+        </Empty>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
@@ -54,52 +94,86 @@ export function ProjectsPage() {
 
 function ProjectCard({ project: p }: { project: ProjectSummary }) {
   const del = useDeleteProject();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  function onDelete() {
-    if (
-      window.confirm(`Delete "${p.title}"? Its models will be removed too. This can't be undone.`)
-    ) {
-      del.mutate(p.id);
-    }
+  async function copyLink() {
+    await navigator.clipboard.writeText(p.shareUrl);
+    toast.success("Share link copied");
   }
 
   return (
     <li>
-      <Card className="group relative flex h-full flex-col p-5 transition-shadow hover:shadow-md">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="truncate font-semibold">
-            <Link to={`/projects/${p.id}`} className="after:absolute after:inset-0">
-              {p.title}
-            </Link>
-          </h2>
-          <span
-            className={
-              p.published
-                ? "shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
-                : "shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600"
-            }
-          >
-            {p.published ? "Published" : "Draft"}
-          </span>
+      <Card className="group relative gap-0 overflow-hidden p-0 transition-shadow hover:shadow-md">
+        <div className="flex aspect-[16/9] items-center justify-center border-b bg-muted/50 text-muted-foreground">
+          <Box className="size-10 stroke-1 transition-transform group-hover:scale-105" />
         </div>
-        <p className="mt-2 text-sm text-zinc-500">
-          {p.assetCount} {p.assetCount === 1 ? "model" : "models"} · {p.anchorCount}{" "}
-          {p.anchorCount === 1 ? "marker" : "markers"}
-        </p>
-        <div className="mt-auto flex items-center justify-between pt-6 text-xs text-zinc-400">
-          <span>Edited {formatRelative(p.updatedAt)}</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="relative z-10 text-red-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-            loading={del.isPending}
-            onClick={onDelete}
-          >
-            Delete
-          </Button>
+        <div className="flex flex-col gap-1.5 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="truncate font-medium">
+              <Link to={`/projects/${p.id}`} className="after:absolute after:inset-0">
+                {p.title}
+              </Link>
+            </h2>
+            <Badge variant={p.published ? "default" : "secondary"} className="shrink-0">
+              {p.published ? "Published" : "Draft"}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <span>
+              {p.assetCount} {p.assetCount === 1 ? "model" : "models"} · {p.anchorCount}{" "}
+              {p.anchorCount === 1 ? "marker" : "markers"} · {formatRelative(p.updatedAt)}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="relative z-10 -mr-1"
+                  aria-label={`Actions for ${p.title}`}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link to={`/projects/${p.id}`}>
+                    <PencilLine /> Open editor
+                  </Link>
+                </DropdownMenuItem>
+                {p.published && (
+                  <>
+                    <DropdownMenuItem onSelect={copyLink}>
+                      <Link2 /> Copy share link
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={p.shareUrl} target="_blank" rel="noreferrer">
+                        <ExternalLink /> Open viewer
+                      </a>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
+                  <Trash2 /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-        {del.isError && <p className="mt-2 text-xs text-red-600">{errorMessage(del.error)}</p>}
       </Card>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Delete "${p.title}"?`}
+        description="The project and its uploaded models will be permanently deleted. Anyone with the share link will lose access."
+        confirmLabel="Delete project"
+        onConfirm={() =>
+          del.mutate(p.id, {
+            onSuccess: () => toast.success(`Deleted "${p.title}"`),
+            onError: (err) => toast.error(errorMessage(err)),
+          })
+        }
+      />
     </li>
   );
 }

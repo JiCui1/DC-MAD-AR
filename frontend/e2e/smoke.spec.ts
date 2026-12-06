@@ -81,7 +81,8 @@ test("create, edit, publish and view a project", async ({ page, context }) => {
   await page.goto("/projects");
   await expect(page.getByText("E2E Gallery")).toBeVisible();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/login\?next=/);

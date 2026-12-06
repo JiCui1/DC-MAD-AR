@@ -1,8 +1,18 @@
+import { Check, Copy, ExternalLink, Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
-import { useMe } from "../../api/auth";
-import { Alert, Button, buttonClass } from "../../components/ui";
+import { useMe } from "@/api/auth";
+import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 
 interface SharePanelProps {
   shareUrl: string;
@@ -12,7 +22,7 @@ interface SharePanelProps {
   onPublishChange: (published: boolean) => void;
 }
 
-/** Publish toggle, share link, QR code and marker printing. */
+/** Publish toggle, share link, QR code and marker printing. Rendered inside a popover. */
 export function SharePanel({
   shareUrl,
   published,
@@ -22,6 +32,7 @@ export function SharePanel({
 }: SharePanelProps) {
   const { data: user } = useMe();
   const [copied, setCopied] = useState(false);
+  const switchId = useId();
   const canPublish = user?.emailVerified ?? false;
 
   async function copy() {
@@ -31,75 +42,72 @@ export function SharePanel({
   }
 
   return (
-    <div className="w-80 space-y-4 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">Publish</h3>
-          <p className="text-xs text-zinc-500">
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={switchId}>Publish to web</Label>
+          <p className="text-xs text-muted-foreground">
             {published
               ? "Anyone with the link can view this project."
               : "Only you can see this project."}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={published}
+        <Switch
+          id={switchId}
           aria-label="Published"
+          checked={published}
           disabled={publishing || (!published && !canPublish)}
-          onClick={() => onPublishChange(!published)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-            published ? "bg-brand-600" : "bg-zinc-300"
-          }`}
-        >
-          <span
-            className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${
-              published ? "translate-x-5.5" : "translate-x-0.5"
-            }`}
-          />
-        </button>
+          onCheckedChange={onPublishChange}
+        />
       </div>
 
       {!canPublish && !published && (
-        <Alert tone="info">Confirm your email address to publish.</Alert>
+        <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Confirm your email address to publish.
+        </p>
       )}
       {published && !hasAnchors && (
-        <Alert tone="info">Place a model on a marker so viewers have something to see.</Alert>
+        <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Place a model on a marker so viewers have something to see.
+        </p>
       )}
 
       {published && (
         <>
-          <div className="flex justify-center rounded-lg bg-white p-3 ring-1 ring-zinc-200">
-            <QRCodeSVG value={shareUrl} size={160} marginSize={1} />
+          <div className="flex justify-center rounded-lg border bg-white p-4">
+            <QRCodeSVG value={shareUrl} size={148} marginSize={0} />
           </div>
-          <div className="flex gap-2">
-            <input
+          <InputGroup>
+            <InputGroupInput
               readOnly
               value={shareUrl}
               aria-label="Share link"
-              className="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-zinc-50 px-2 text-xs"
+              className="text-xs"
               onFocus={(e) => e.currentTarget.select()}
             />
-            <Button size="sm" variant="secondary" onClick={copy}>
-              {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
-          <a
-            href={shareUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClass("secondary", "sm", "w-full")}
-          >
-            Open viewer
-          </a>
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton size="icon-xs" aria-label="Copy link" onClick={copy}>
+                {copied ? <Check /> : <Copy />}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+          <Button asChild variant="outline" className="w-full">
+            <a href={shareUrl} target="_blank" rel="noreferrer">
+              <ExternalLink /> Open viewer
+            </a>
+          </Button>
         </>
       )}
-      <p className="text-xs text-zinc-500">
-        Viewers point their phone camera at a printed marker.{" "}
-        <Link to="/markers" target="_blank" className="font-medium text-brand-700 hover:underline">
-          Print markers
-        </Link>
-      </p>
+
+      <Separator />
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>Viewers point their camera at a printed marker.</span>
+        <Button asChild variant="ghost" size="sm" className="shrink-0">
+          <Link to="/markers" target="_blank">
+            <Printer /> Markers
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,19 @@
+import { RotateCcw, Scan } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import type { Asset, Marker, Vec3 } from "../../api/types";
-import { Button } from "../../components/ui";
+import type { Asset, Marker, Vec3 } from "@/api/types";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import { type DraftAnchor, ONE, type TransformPatch, ZERO } from "./editorState";
+import { PanelSection } from "./PanelSection";
 
 interface InspectorProps {
   anchor: DraftAnchor;
@@ -18,94 +30,100 @@ export function Inspector({ anchor, anchors, assets, markers, onChange }: Inspec
   const markerId = useId();
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <div>
-          <label htmlFor={modelId} className="block text-xs font-medium text-zinc-600">
-            Model
-          </label>
-          <select
-            id={modelId}
-            className="mt-1 h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-sm"
-            value={anchor.assetId}
-            onChange={(e) => onChange({ assetId: e.target.value, needsFit: true })}
-          >
-            {assets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.filename}
-              </option>
-            ))}
-          </select>
+    <div className="flex flex-col gap-6">
+      <PanelSection title="Placement">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={modelId} className="text-xs text-muted-foreground">
+              Model
+            </Label>
+            <Select
+              value={anchor.assetId}
+              onValueChange={(assetId) => onChange({ assetId, needsFit: true })}
+            >
+              <SelectTrigger id={modelId} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {assets.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.filename}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={markerId} className="text-xs text-muted-foreground">
+              Marker
+            </Label>
+            <Select value={anchor.marker} onValueChange={(marker) => onChange({ marker })}>
+              <SelectTrigger id={markerId} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {markers.map((m) => (
+                  <SelectItem key={m.id} value={m.id} disabled={usedMarkers.has(m.id)}>
+                    {m.name}
+                    {usedMarkers.has(m.id) && (
+                      <span className="text-muted-foreground">(in use)</span>
+                    )}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div>
-          <label htmlFor={markerId} className="block text-xs font-medium text-zinc-600">
-            Marker
-          </label>
-          <select
-            id={markerId}
-            className="mt-1 h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-sm"
-            value={anchor.marker}
-            onChange={(e) => onChange({ marker: e.target.value })}
-          >
-            {markers.map((m) => (
-              <option key={m.id} value={m.id} disabled={usedMarkers.has(m.id)}>
-                {m.name}
-                {usedMarkers.has(m.id) ? " (in use)" : ""}
-              </option>
-            ))}
-          </select>
+      </PanelSection>
+
+      <Separator />
+
+      <PanelSection title="Transform">
+        <div className="flex flex-col gap-4">
+          <VecField
+            label="Position"
+            hint="marker widths"
+            value={anchor.position}
+            step={0.05}
+            onChange={(position) => onChange({ position })}
+          />
+          <VecField
+            label="Rotation"
+            hint="degrees"
+            value={anchor.rotation}
+            step={5}
+            min={-360}
+            max={360}
+            onChange={(rotation) => onChange({ rotation })}
+          />
+          <VecField
+            label="Scale"
+            value={anchor.scale}
+            step={0.05}
+            min={0.001}
+            onChange={(scale) => onChange({ scale })}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" onClick={() => onChange({ needsFit: true })}>
+              <Scan /> Fit to marker
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange({ position: ZERO, rotation: ZERO, scale: ONE })}
+            >
+              <RotateCcw /> Reset
+            </Button>
+          </div>
         </div>
-      </div>
-
-      <VecField
-        label="Position"
-        unit="marker widths"
-        value={anchor.position}
-        step={0.05}
-        onChange={(position) => onChange({ position })}
-      />
-      <VecField
-        label="Rotation"
-        unit="degrees"
-        value={anchor.rotation}
-        step={5}
-        min={-360}
-        max={360}
-        onChange={(rotation) => onChange({ rotation })}
-      />
-      <VecField
-        label="Scale"
-        value={anchor.scale}
-        step={0.05}
-        min={0.001}
-        onChange={(scale) => onChange({ scale })}
-      />
-
-      <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="flex-1"
-          onClick={() => onChange({ needsFit: true })}
-        >
-          Fit to marker
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="flex-1"
-          onClick={() => onChange({ position: ZERO, rotation: ZERO, scale: ONE })}
-        >
-          Reset
-        </Button>
-      </div>
+      </PanelSection>
     </div>
   );
 }
 
 interface VecFieldProps {
   label: string;
-  unit?: string;
+  hint?: string;
   value: Vec3;
   step: number;
   min?: number;
@@ -113,17 +131,18 @@ interface VecFieldProps {
   onChange: (v: Vec3) => void;
 }
 
-function VecField({ label, unit, value, step, min, max, onChange }: VecFieldProps) {
+function VecField({ label, hint, value, step, min, max, onChange }: VecFieldProps) {
   return (
     <fieldset>
-      <legend className="text-xs font-medium text-zinc-600">
-        {label}
-        {unit && <span className="font-normal text-zinc-400"> · {unit}</span>}
+      <legend className="mb-1.5 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{label}</span>
+        {hint && <span> · {hint}</span>}
       </legend>
-      <div className="mt-1 grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         {(["x", "y", "z"] as const).map((axis) => (
           <NumberInput
             key={axis}
+            label={`${label} ${axis}`}
             axis={axis}
             value={value[axis]}
             step={step}
@@ -145,6 +164,7 @@ const axisColor = { x: "text-red-500", y: "text-emerald-600", z: "text-blue-500"
  * overwrites what the user is typing.
  */
 function NumberInput({
+  label,
   axis,
   value,
   step,
@@ -152,6 +172,7 @@ function NumberInput({
   max,
   onCommit,
 }: {
+  label: string;
   axis: "x" | "y" | "z";
   value: number;
   step: number;
@@ -176,12 +197,17 @@ function NumberInput({
   }
 
   return (
-    <label className="flex h-8 items-center rounded-md border border-zinc-300 bg-white pl-2 text-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20">
-      <span className={`w-3 text-xs font-semibold uppercase ${axisColor[axis]}`}>{axis}</span>
+    <label
+      className={cn(
+        "flex h-8 items-center rounded-md border border-input bg-background pl-2 text-sm shadow-xs transition-colors",
+        "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
+      )}
+    >
+      <span className={cn("w-3 text-[11px] font-semibold uppercase", axisColor[axis])}>{axis}</span>
       <input
         type="number"
         inputMode="decimal"
-        aria-label={axis}
+        aria-label={label}
         className="w-full min-w-0 bg-transparent px-1 tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         value={text}
         step={step}

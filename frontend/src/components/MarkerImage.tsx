@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { drawMarker, usePattern } from "../lib/patt";
-import { cx } from "./ui";
+import { drawMarker, usePattern } from "@/lib/patt";
+import { cn } from "@/lib/utils";
 
 interface MarkerImageProps {
   patternUrl: string;
@@ -32,8 +32,8 @@ export function MarkerImage({ patternUrl, size, margin = 0, className, label }: 
   if (isError) {
     return (
       <div
-        className={cx(
-          "flex items-center justify-center bg-zinc-100 text-xs text-zinc-500",
+        className={cn(
+          "flex items-center justify-center bg-muted text-xs text-muted-foreground",
           className,
         )}
         style={{ width: total, height: total }}
@@ -47,7 +47,7 @@ export function MarkerImage({ patternUrl, size, margin = 0, className, label }: 
       ref={ref}
       role="img"
       aria-label={label ?? "AR marker"}
-      className={cx(!grid && "animate-pulse bg-zinc-200", className)}
+      className={cn(!grid && "animate-pulse bg-muted", className)}
       style={{ width: total, height: total }}
     />
   );

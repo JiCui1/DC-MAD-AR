@@ -9,7 +9,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .overlay {
@@ -20,7 +20,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(#fdf2fa, #fff);
+  background: #fafafa;
 }
 
 .overlay[hidden],

@@ -7,8 +7,8 @@ import { Canvas } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { Box3, CanvasTexture, type Group, MathUtils, SRGBColorSpace, Vector3 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { Vec3 } from "../../api/types";
-import { markerCanvas, usePattern } from "../../lib/patt";
+import type { Vec3 } from "@/api/types";
+import { markerCanvas, usePattern } from "@/lib/patt";
 import { roundVec, type TransformPatch } from "./editorState";
 
 export type GizmoMode = "translate" | "rotate" | "scale";
@@ -30,7 +30,6 @@ export function Scene(props: SceneProps) {
       frameloop="demand"
       camera={{ position: [1.8, 1.6, 2.2], fov: 45, near: 0.01, far: 200 }}
       dpr={[1, 2]}
-      className="bg-gradient-to-b from-zinc-100 to-zinc-200"
     >
       <hemisphereLight args={["#ffffff", "#bbbbbb", 1.2]} />
       <directionalLight position={[3, 5, 2]} intensity={1.6} />
@@ -39,8 +38,8 @@ export function Scene(props: SceneProps) {
         infiniteGrid
         cellSize={0.1}
         sectionSize={1}
-        cellColor="#d4d4d8"
-        sectionColor="#a1a1aa"
+        cellColor="#e5e5e5"
+        sectionColor="#c4c4c4"
         fadeDistance={14}
         position={[0, -0.002, 0]}
       />
@@ -155,7 +154,7 @@ function LoadingCube() {
   return (
     <mesh position={[0, 0.15, 0]}>
       <boxGeometry args={[0.3, 0.3, 0.3]} />
-      <meshStandardMaterial color="#e042ab" wireframe />
+      <meshStandardMaterial color="#737373" wireframe />
     </mesh>
   );
 }

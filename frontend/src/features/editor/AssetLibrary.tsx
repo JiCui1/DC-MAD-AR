@@ -1,9 +1,15 @@
+import { Box, CloudUpload, Trash2, X } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
-import { errorMessage } from "../../api/client";
-import { useDeleteAsset, useUploadAsset } from "../../api/projects";
-import type { Asset } from "../../api/types";
-import { Button, cx } from "../../components/ui";
-import { formatBytes } from "../../lib/format";
+import { toast } from "sonner";
+import { errorMessage } from "@/api/client";
+import { useDeleteAsset, useUploadAsset } from "@/api/projects";
+import type { Asset } from "@/api/types";
+import { ConfirmDialog } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatBytes } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { PanelSection } from "./PanelSection";
 
 interface Upload {
   id: number;
@@ -51,20 +57,8 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
     addFiles(e.dataTransfer.files);
   }
 
-  function onDelete(asset: Asset) {
-    if (!window.confirm(`Delete "${asset.filename}"? Markers using it will be cleared.`)) return;
-    del.mutate(asset.id, { onSuccess: () => onDeleted(asset.id) });
-  }
-
   return (
-    <section aria-labelledby="assets-heading">
-      <h2
-        id="assets-heading"
-        className="text-xs font-semibold tracking-wide text-zinc-500 uppercase"
-      >
-        Models
-      </h2>
-
+    <PanelSection title="Models">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -74,13 +68,14 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={cx(
-          "mt-2 flex w-full flex-col items-center rounded-lg border-2 border-dashed px-3 py-4 text-center text-sm transition-colors",
-          dragging ? "border-brand-500 bg-brand-50" : "border-zinc-300 hover:border-zinc-400",
+        className={cn(
+          "flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-5 text-center transition-colors",
+          dragging ? "border-primary bg-muted" : "hover:border-foreground/30 hover:bg-muted/50",
         )}
       >
-        <span className="font-medium text-zinc-700">Drop .glb files or browse</span>
-        <span className="text-xs text-zinc-500">Binary glTF models</span>
+        <CloudUpload className="mb-1 size-5 text-muted-foreground" />
+        <span className="text-sm font-medium">Drop .glb files or browse</span>
+        <span className="text-xs text-muted-foreground">Binary glTF, up to 50 MB</span>
       </button>
       <input
         ref={inputRef}
@@ -95,27 +90,28 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
         }}
       />
 
-      <ul className="mt-3 space-y-1">
+      <ul className="mt-3 flex flex-col gap-0.5">
         {uploads.map((u) => (
-          <li key={u.id} className="rounded-md bg-zinc-50 px-2 py-1.5 text-sm">
+          <li key={u.id} className="rounded-md px-2 py-2 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="truncate">{u.name}</span>
               {u.error && (
-                <button
-                  type="button"
-                  className="text-xs text-zinc-500 hover:text-zinc-800"
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Dismiss"
                   onClick={() => setUploads((x) => x.filter((y) => y.id !== u.id))}
                 >
-                  Dismiss
-                </button>
+                  <X />
+                </Button>
               )}
             </div>
             {u.error ? (
-              <p className="text-xs text-red-600">{u.error}</p>
+              <p className="mt-0.5 text-xs text-destructive">{u.error}</p>
             ) : (
-              <div className="mt-1 h-1 overflow-hidden rounded bg-zinc-200">
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full bg-brand-500 transition-all"
+                  className="h-full rounded-full bg-primary transition-all"
                   style={{ width: `${u.progress * 100}%` }}
                 />
               </div>
@@ -125,51 +121,54 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
         {assets.map((a) => (
           <li
             key={a.id}
-            className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-zinc-50"
+            className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/60"
           >
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground">
+              <Box className="size-4" />
+            </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium text-zinc-800" title={a.filename}>
+              <p className="truncate text-sm font-medium" title={a.filename}>
                 {a.filename}
               </p>
-              <p className="text-xs text-zinc-500">{formatBytes(a.sizeBytes)}</p>
+              <p className="text-xs text-muted-foreground">{formatBytes(a.sizeBytes)}</p>
             </div>
             {onPlace && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => onPlace(a.id)}
-                title="Place on the next free marker"
-              >
-                Place
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="sm" variant="outline" onClick={() => onPlace(a.id)}>
+                    Place
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Pin to the next free marker</TooltipContent>
+              </Tooltip>
             )}
-            <button
-              type="button"
-              aria-label={`Delete ${a.filename}`}
-              className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-              onClick={() => onDelete(a)}
-            >
-              <TrashIcon />
-            </button>
+            <ConfirmDialog
+              title={`Delete "${a.filename}"?`}
+              description="Any markers using this model will be cleared. This can't be undone."
+              confirmLabel="Delete model"
+              onConfirm={() =>
+                del.mutate(a.id, {
+                  onSuccess: () => onDeleted(a.id),
+                  onError: (err) => toast.error(errorMessage(err)),
+                })
+              }
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Delete ${a.filename}`}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 />
+                </Button>
+              }
+            />
           </li>
         ))}
       </ul>
       {assets.length === 0 && uploads.length === 0 && (
-        <p className="mt-2 text-xs text-zinc-500">Upload a model to get started.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Upload a model to get started.</p>
       )}
-      {del.isError && <p className="mt-2 text-xs text-red-600">{errorMessage(del.error)}</p>}
-    </section>
-  );
-}
-
-export function TrashIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
-      <path
-        fillRule="evenodd"
-        d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"
-        clipRule="evenodd"
-      />
-    </svg>
+    </PanelSection>
   );
 }

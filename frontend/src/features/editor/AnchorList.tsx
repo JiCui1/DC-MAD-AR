@@ -1,8 +1,10 @@
-import type { Asset, Marker } from "../../api/types";
-import { MarkerImage } from "../../components/MarkerImage";
-import { cx } from "../../components/ui";
-import { TrashIcon } from "./AssetLibrary";
+import { X } from "lucide-react";
+import type { Asset, Marker } from "@/api/types";
+import { MarkerImage } from "@/components/MarkerImage";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { DraftAnchor } from "./editorState";
+import { PanelSection } from "./PanelSection";
 
 interface AnchorListProps {
   anchors: DraftAnchor[];
@@ -23,65 +25,61 @@ export function AnchorList({
   onRemove,
 }: AnchorListProps) {
   return (
-    <section aria-labelledby="anchors-heading">
-      <h2
-        id="anchors-heading"
-        className="text-xs font-semibold tracking-wide text-zinc-500 uppercase"
-      >
-        Placed on markers
-      </h2>
+    <PanelSection title={`Placed · ${anchors.length}/${markers.length}`}>
       {anchors.length === 0 ? (
-        <p className="mt-2 text-xs text-zinc-500">Use "Place" on a model to pin it to a marker.</p>
+        <p className="text-xs text-muted-foreground">
+          Use "Place" on a model to pin it to a marker.
+        </p>
       ) : (
-        <ul className="mt-2 space-y-1">
+        <ul className="flex flex-col gap-0.5">
           {anchors.map((a) => {
             const marker = markers.find((m) => m.id === a.marker);
             const asset = assets.find((x) => x.id === a.assetId);
             const selected = a.key === selectedKey;
             return (
-              <li key={a.key}>
-                <div
-                  className={cx(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm",
-                    selected ? "bg-brand-50 ring-1 ring-brand-200" : "hover:bg-zinc-50",
-                  )}
+              <li
+                key={a.key}
+                className={cn(
+                  "group flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors",
+                  selected ? "bg-muted" : "hover:bg-muted/60",
+                )}
+              >
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  aria-pressed={selected}
+                  onClick={() => onSelect(a.key)}
                 >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                    aria-pressed={selected}
-                    onClick={() => onSelect(a.key)}
-                  >
-                    {marker && (
-                      <MarkerImage
-                        patternUrl={marker.patternUrl}
-                        size={28}
-                        className="shrink-0 rounded-sm"
-                      />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-zinc-800">
-                        {marker?.name ?? a.marker}
-                      </span>
-                      <span className="block truncate text-xs text-zinc-500">
-                        {asset?.filename ?? "Missing model"}
-                      </span>
+                  {marker && (
+                    <MarkerImage
+                      patternUrl={marker.patternUrl}
+                      size={32}
+                      className="shrink-0 rounded-sm ring-1 ring-border"
+                    />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {marker?.name ?? a.marker}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${marker?.name ?? "anchor"}`}
-                    className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                    onClick={() => onRemove(a.key)}
-                  >
-                    <TrashIcon />
-                  </button>
-                </div>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {asset?.filename ?? "Missing model"}
+                    </span>
+                  </span>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Remove ${marker?.name ?? "anchor"}`}
+                  className="text-muted-foreground focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                  onClick={() => onRemove(a.key)}
+                >
+                  <X />
+                </Button>
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </PanelSection>
   );
 }

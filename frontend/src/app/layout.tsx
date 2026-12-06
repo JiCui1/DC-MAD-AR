@@ -1,8 +1,29 @@
+import { LogOut, MailWarning } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, Navigate, Outlet, useLocation, useNavigate, useRouteError } from "react-router";
-import { useLogout, useMe, useResendVerification } from "../api/auth";
-import { errorMessage } from "../api/client";
-import { Button, buttonClass, FullPageSpinner, Logo } from "../components/ui";
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useRouteError,
+} from "react-router";
+import { toast } from "sonner";
+import { useLogout, useMe, useResendVerification } from "@/api/auth";
+import { errorMessage } from "@/api/client";
+import { FullPageSpinner, Logo } from "@/components/common";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 /** Renders child routes only for logged-in users; otherwise redirects to /login. */
 export function RequireAuth() {
@@ -28,43 +49,80 @@ export function RequireGuest() {
 
 export function AppLayout() {
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col bg-muted/30">
       <AppHeader />
       <VerifyEmailBanner />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <Outlet />
       </main>
     </div>
   );
 }
 
-export function AppHeader({ children }: { children?: ReactNode }) {
+const navItems = [
+  { to: "/projects", label: "Projects" },
+  { to: "/markers", label: "Markers" },
+];
+
+export function AppHeader() {
   const { data: user } = useMe();
+  return (
+    <header className="no-print sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <Logo to={user ? "/projects" : "/"} />
+        {user && (
+          <nav className="flex items-center gap-1 text-sm">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "rounded-md px-3 py-1.5 transition-colors",
+                    isActive
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <div className="ml-auto">{user && <AccountMenu email={user.email} />}</div>
+      </div>
+    </header>
+  );
+}
+
+export function AccountMenu({ email }: { email: string }) {
   const logout = useLogout();
   const navigate = useNavigate();
   return (
-    <header className="no-print border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
-        <Logo to={user ? "/projects" : "/"} />
-        <div className="flex-1">{children}</div>
-        {user && (
-          <div className="flex items-center gap-3 text-sm">
-            <Link to="/markers" className="text-zinc-600 hover:text-zinc-900">
-              Markers
-            </Link>
-            <span className="hidden text-zinc-500 sm:inline">{user.email}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              loading={logout.isPending}
-              onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/") })}
-            >
-              Log out
-            </Button>
-          </div>
-        )}
-      </div>
-    </header>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+          <Avatar className="size-8">
+            <AvatarFallback className="text-xs font-medium uppercase">
+              {email.slice(0, 2)}
+            </AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
+          {email}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => logout.mutate(undefined, { onSettled: () => navigate("/") })}
+        >
+          <LogOut />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -73,35 +131,48 @@ export function VerifyEmailBanner() {
   const resend = useResendVerification();
   if (!user || user.emailVerified) return null;
   return (
-    <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
-      Confirm your email address to publish projects. We sent a link to{" "}
-      <strong>{user.email}</strong>.{" "}
-      {resend.isSuccess ? (
-        <span className="font-medium">New link sent.</span>
-      ) : (
-        <button
-          type="button"
-          className="font-medium underline underline-offset-2 disabled:opacity-50"
-          disabled={resend.isPending}
-          onClick={() => resend.mutate()}
+    <div className="no-print border-b bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6">
+        <MailWarning className="size-4 shrink-0" />
+        <span>
+          Confirm your email address to publish projects. We sent a link to{" "}
+          <strong className="font-medium">{user.email}</strong>.
+        </span>
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-amber-900 underline dark:text-amber-100"
+          disabled={resend.isPending || resend.isSuccess}
+          onClick={() =>
+            resend.mutate(undefined, {
+              onSuccess: () => toast.success("Confirmation email sent"),
+              onError: (err) => toast.error(errorMessage(err)),
+            })
+          }
         >
-          Resend link
-        </button>
-      )}
-      {resend.isError && <span className="ml-2 text-red-700">{errorMessage(resend.error)}</span>}
+          {resend.isSuccess ? "Sent" : "Resend link"}
+        </Button>
+      </div>
     </div>
   );
 }
 
 export function AuthLayout() {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center px-4 py-12">
-      <div className="mb-8">
-        <Logo />
-      </div>
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-sm ring-1 ring-zinc-200 sm:p-8">
+    <div className="flex min-h-full flex-col items-center justify-center bg-muted/30 px-4 py-12">
+      <Logo className="mb-8 text-lg" />
+      <div className="w-full max-w-sm">
         <Outlet />
       </div>
+    </div>
+  );
+}
+
+export function CenteredMessage({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+      {children}
     </div>
   );
 }
@@ -110,16 +181,13 @@ export function RouteError({ notFound }: { notFound?: boolean }) {
   const error = useRouteError();
   const isNotFound = notFound || (error as { status?: number } | undefined)?.status === 404;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-2xl font-semibold">
-        {isNotFound ? "Page not found" : "Something went wrong"}
-      </h1>
+    <CenteredMessage title={isNotFound ? "Page not found" : "Something went wrong"}>
       {!isNotFound && error != null && (
-        <p className="max-w-md text-sm text-zinc-500">{errorMessage(error)}</p>
+        <p className="max-w-md text-sm text-muted-foreground">{errorMessage(error)}</p>
       )}
-      <Link to="/" className={buttonClass("secondary")}>
-        Go home
-      </Link>
-    </div>
+      <Button asChild variant="outline" className="mt-2">
+        <Link to="/">Go home</Link>
+      </Button>
+    </CenteredMessage>
   );
 }
