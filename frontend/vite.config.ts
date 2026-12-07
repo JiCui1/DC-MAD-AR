@@ -23,7 +23,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { "/api": "http://localhost:8080" },
+    proxy: { "/api": "http://127.0.0.1:8080" },
   },
   build: {
     // The lazily loaded editor chunk carries three.js (~1 MB); everything else is small.

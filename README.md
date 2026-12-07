@@ -21,8 +21,10 @@ make dev     # API on :8080, app on http://localhost:5173
 ```
 
 No database server is needed: data lives in `./data/` (SQLite and uploaded files).
-In development, verification and password-reset emails are printed to the
-terminal instead of being sent. Click the link in the log to confirm your account.
+In development, sign-in emails are printed to the terminal instead of being
+sent. Enter your email in the app, then open the magic link from the log. Add
+the Turnstile secret from the Cloudflare dashboard as `TURNSTILE_SECRET` in
+your ignored `.env` file; never put the secret in frontend configuration.
 
 ### Production
 
@@ -46,8 +48,8 @@ Configuration is entirely through environment variables; see `.env.example`.
 
 ## Current status
 
-The core authoring and sharing flow is implemented: accounts (including email
-verification and password reset), project management, `.glb` uploads, marker
+The core authoring and sharing flow is implemented: passwordless email-link
+accounts, project management, `.glb` uploads, marker
 placement and transform editing, publishing, and the browser-based AR viewer.
 The built-in marker catalog contains Hiro plus five Reflect AR pattern markers
 (A–E); only Hiro is the standard marker commonly shown in AR.js examples.
@@ -57,8 +59,8 @@ production AR service. Although the viewer is web-based and does not rely on
 native iOS or Android AR frameworks, browser camera/WebGL support and device
 performance still vary. Physical marker detection has not yet been verified
 across real phones and browsers. The viewer loads its AR libraries from a CDN,
-so it also needs network access to those scripts. SQLite and local disk storage
-are the only supported persistence options; MySQL, custom marker creation,
+so it also needs network access to those scripts. SQLite is the only supported
+database (uploaded files go on local disk or Cloudflare R2); MySQL, custom marker creation,
 image tracking, GPS anchors, teams, and billing are not implemented.
 
 ## Development

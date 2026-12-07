@@ -7,33 +7,32 @@ import (
 	"testing"
 )
 
-func TestValidateCredentials(t *testing.T) {
+func TestValidateEmail(t *testing.T) {
 	cases := []struct {
-		email, password string
-		badFields       []string
+		email     string
+		badFields []string
 	}{
-		{"a@b.co", "longenough", nil},
-		{"", "longenough", []string{"email"}},
-		{"nope", "longenough", []string{"email"}},
-		{"Name <a@b.co>", "longenough", []string{"email"}},
-		{"a@b.co", "short", []string{"password"}},
-		{"a@b.co", strings.Repeat("x", 73), []string{"password"}},
+		{"a@b.co", nil},
+		{"", []string{"email"}},
+		{"nope", []string{"email"}},
+		{"Name <a@b.co>", []string{"email"}},
+		{strings.Repeat("x", EmailMaxLen+1), []string{"email"}},
 	}
 	for _, c := range cases {
-		err := ValidateCredentials(c.email, c.password)
+		err := ValidateEmail(c.email)
 		var ve *ValidationError
 		if len(c.badFields) == 0 {
 			if err != nil {
-				t.Errorf("%q/%q: unexpected %v", c.email, c.password, err)
+				t.Errorf("%q: unexpected %v", c.email, err)
 			}
 			continue
 		}
 		if !errors.As(err, &ve) {
-			t.Fatalf("%q/%q: expected ValidationError, got %v", c.email, c.password, err)
+			t.Fatalf("%q: expected ValidationError, got %v", c.email, err)
 		}
 		for _, f := range c.badFields {
 			if ve.Fields[f] == "" {
-				t.Errorf("%q/%q: expected error on %s, got %v", c.email, c.password, f, ve.Fields)
+				t.Errorf("%q: expected error on %s, got %v", c.email, f, ve.Fields)
 			}
 		}
 	}

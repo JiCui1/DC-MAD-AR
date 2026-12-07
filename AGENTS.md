@@ -25,6 +25,7 @@ marker (A-Frame + AR.js in the browser, no app install).
 | `make fmt` | Auto-format Go and TS |
 | `make e2e` | Builds the binary and runs Playwright browser tests (`frontend/e2e/`) |
 | `make build` | Production binary at `bin/reflect` with the frontend embedded |
+| `make deploy` | Release to https://ar.jiahuacui.com (needs `.env.deploy`; see `DEPLOY.md`) |
 
 **Definition of done:** `make lint test` passes. Run `make e2e` too if you
 touched a user-facing flow, the viewer or the HTTP wiring. Update this file
@@ -38,7 +39,7 @@ backend/internal/
   store/       Store interface (persistence contract)
   store/sqlstore/  database/sql implementation; dialect_sqlite.go holds engine specifics
   migrations/  embedded goose SQL migrations, one dir per dialect
-  blob/        file storage interface + local disk
+  blob/        file storage interface: Local (disk) and R2 (S3 API); shared contract test
   mail/        Mailer interface: LogMailer (dev), SMTPMailer, Recorder (tests)
   auth/        accounts, sessions, email verification, password reset
   projects/    projects, assets (uploads), anchors, publishing
@@ -79,6 +80,12 @@ Never import `httpapi` from a service, or anything internal from `domain`.
   the callback use `tx` only. Using the outer store there can deadlock SQLite.
 - **Files:** blob keys are server-generated (`projects/<id>/<assetId>.glb`).
   User filenames are display metadata only. Delete blobs *after* the DB commit.
+  Any new `blob.Store` must pass `testStore` in `blob_test.go` (including seeking,
+  which `http.ServeContent` needs for Range requests).
+- **Account limits** (projects, models per project, per-file and per-account
+  storage) live in `projects.Limits`, set from `REFLECT_MAX_*`. Check them in the
+  service, and again inside the write transaction when concurrent requests could
+  overshoot. `GET /api/usage` reports them to the UI.
 - **Wire types** live in `httpapi/dto.go` (domain types have no JSON tags).
   Keep `frontend/src/api/types.ts` in sync.
 - Logging: `log/slog`. Config: env vars only (`config/config.go`, `.env.example`).

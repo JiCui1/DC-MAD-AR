@@ -1,0 +1,18 @@
+# Reflect AR: one site block, imported by the droplet's main Caddyfile so the
+# other sites on it stay untouched. setup-droplet.sh fills in __PORT__.
+# No login in front: the app has its own accounts, and viewer links (/v/...)
+# must open on any phone.
+ar.jiahuacui.com {
+	encode zstd gzip
+
+	# Model uploads go up to REFLECT_MAX_UPLOAD_MB (25 MB by default); leave headroom.
+	request_body {
+		max_size 60MB
+	}
+
+	reverse_proxy 127.0.0.1:__PORT__ {
+		# Cloudflare sits in front: pass the visitor's real IP to the app's
+		# rate limiter (REFLECT_TRUST_PROXY=true reads the first X-Forwarded-For entry).
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+}

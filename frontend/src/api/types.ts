@@ -33,6 +33,16 @@ export interface Project {
   updatedAt: string;
 }
 
+/** The account's usage against its limits (GET /api/usage). */
+export interface Usage {
+  projects: number;
+  maxProjects: number;
+  storageBytes: number;
+  maxStorageBytes: number;
+  maxUploadBytes: number;
+  maxModelsPerProject: number;
+}
+
 export interface ProjectSummary extends Project {
   assetCount: number;
   anchorCount: number;
@@ -78,13 +88,6 @@ export interface PublicProject {
   anchors: PublicAnchor[];
 }
 
-// Requests
-
-export interface Credentials {
-  email: string;
-  password: string;
-}
-
 /** Anchor in a save request. `id` is optional: new anchors omit it or send a temporary one. */
 export type AnchorInput = Omit<Anchor, "id"> & { id?: string };
 
@@ -100,7 +103,6 @@ export type ErrorCode =
   | "validation"
   | "not_found"
   | "unauthenticated"
-  | "invalid_credentials"
   | "invalid_token"
   | "email_not_verified"
   | "conflict"

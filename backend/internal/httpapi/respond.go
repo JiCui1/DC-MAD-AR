@@ -45,8 +45,6 @@ func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeAPIError(w, http.StatusNotFound, apiError{Code: "not_found", Message: "Not found."})
 	case errors.Is(err, domain.ErrUnauthenticated):
 		writeAPIError(w, http.StatusUnauthorized, apiError{Code: "unauthenticated", Message: "Please log in."})
-	case errors.Is(err, domain.ErrInvalidCredentials):
-		writeAPIError(w, http.StatusUnauthorized, apiError{Code: "invalid_credentials", Message: "Incorrect email or password."})
 	case errors.Is(err, domain.ErrInvalidToken):
 		writeAPIError(w, http.StatusBadRequest, apiError{Code: "invalid_token", Message: "This link is invalid or has expired."})
 	case errors.Is(err, domain.ErrEmailNotVerified):

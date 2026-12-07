@@ -1,15 +1,15 @@
 // The core user journey, end to end in a real browser against the real binary:
-// sign up → verify email → create project → upload → place → edit → save →
+// request magic link → sign in → create project → upload → place → edit → save →
 // publish → open the AR viewer → log out.
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
-/** Reads the most recent emailed link of a kind from the server log (dev mailer). */
-function lastEmailToken(kind: "verify-email" | "reset-password"): string {
+/** Reads the most recent sign-in link from the server log (dev mailer). */
+function lastMagicLink(): string {
   const log = readFileSync("e2e/.data/server.log", "utf8");
-  const matches = [...log.matchAll(new RegExp(`/${kind}\\?token=([A-Za-z0-9_\\-%]+)`, "g"))];
+  const matches = [...log.matchAll(/\/login\?token=([A-Za-z0-9_%-]+)/g)];
   const last = matches.at(-1)?.[1];
-  if (!last) throw new Error(`no ${kind} link in server log`);
+  if (!last) throw new Error("no magic link in server log");
   return decodeURIComponent(last);
 }
 
@@ -21,24 +21,17 @@ test("create, edit, publish and view a project", async ({ page, context }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // Sign up (with an inline validation error first).
+  // Request a magic link and use the link printed by the local mailer.
   await page.goto("/");
   await page.getByRole("link", { name: "Get started" }).click();
   await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill("short");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Password must be at least 8 characters")).toBeVisible();
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByText(/a sign-in link is on its way/)).toBeVisible();
+  await page.goto(`/login?token=${lastMagicLink()}`);
+  await page.getByRole("button", { name: "Continue to Reflect AR" }).click();
   await expect(page).toHaveURL(/\/projects$/);
-  await expect(page.getByText("Confirm your email address to publish")).toBeVisible();
-
-  // Verify email via the link the dev mailer logged.
-  await page.goto(`/verify-email?token=${lastEmailToken("verify-email")}`);
-  await expect(page.getByText("Your email is confirmed")).toBeVisible();
 
   // Create a project and upload a model.
-  await page.getByRole("link", { name: "Go to my projects" }).click();
   await page.getByRole("button", { name: "Create your first project" }).click();
   await expect(page).toHaveURL(/\/projects\/[a-z0-9]{20}$/);
   await page.setInputFiles('input[type="file"]', "e2e/fixtures/cube.glb");
@@ -96,32 +89,26 @@ test("create, edit, publish and view a project", async ({ page, context }) => {
   expect(errors).toEqual([]);
 });
 
-test("password reset signs out other sessions", async ({ page, browser }) => {
-  const email = `reset-${Date.now()}@example.com`;
-  await page.goto("/signup");
+test("magic links are single-use and remember-me persists the session", async ({ page }) => {
+  const email = `magic-${Date.now()}@example.com`;
+  await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("original password");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Remember me for 30 days").check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByText(/a sign-in link is on its way/)).toBeVisible();
+  const token = lastMagicLink();
+  await page.goto(`/login?token=${token}&remember=1`);
+  await page.getByRole("button", { name: "Continue to Reflect AR" }).click();
   await expect(page).toHaveURL(/\/projects$/);
+  const cookies = await page.context().cookies();
+  expect(cookies.find((cookie) => cookie.name === "reflect_session")?.expires).toBeGreaterThan(
+    Date.now() / 1000,
+  );
 
-  const other = await browser.newContext();
-  const otherPage = await other.newPage();
-  await otherPage.goto("/forgot-password");
-  await otherPage.getByLabel("Email").fill(email);
-  await otherPage.getByRole("button", { name: "Send reset link" }).click();
-  await expect(otherPage.getByText("a reset link is on its way")).toBeVisible();
-
-  await otherPage.goto(`/reset-password?token=${lastEmailToken("reset-password")}`);
-  await otherPage.getByLabel("New password").fill("a brand new password");
-  await otherPage.getByRole("button", { name: "Set password" }).click();
-  await expect(otherPage.getByText("Your password has been changed")).toBeVisible();
-
-  // The first browser's session was revoked.
-  await page.reload();
-  await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("a brand new password");
-  await page.getByRole("button", { name: "Log in" }).click();
+  // Reusing the consumed link must fail and must not sign out the active session.
+  await page.goto(`/login?token=${token}&remember=1`);
+  await page.getByRole("button", { name: "Continue to Reflect AR" }).click();
+  await expect(page.getByText(/invalid or has expired/i)).toBeVisible();
+  await page.goto("/projects");
   await expect(page).toHaveURL(/\/projects$/);
-  await other.close();
 });

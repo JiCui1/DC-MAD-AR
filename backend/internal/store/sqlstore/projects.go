@@ -48,6 +48,12 @@ func (s *Store) GetProjectBySlug(ctx context.Context, slug string) (*domain.Proj
 	return &p, nil
 }
 
+func (s *Store) CountProjectsByOwner(ctx context.Context, ownerID string) (int, error) {
+	var n int
+	err := s.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects WHERE owner_id = ?`, ownerID).Scan(&n)
+	return n, s.mapErr(err)
+}
+
 func (s *Store) ListProjectsByOwner(ctx context.Context, ownerID string) ([]domain.ProjectSummary, error) {
 	rows, err := s.q.QueryContext(ctx, `
 		SELECT `+projectColumns+`,

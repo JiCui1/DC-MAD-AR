@@ -2,7 +2,7 @@ import { Box, CloudUpload, Trash2, X } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/api/client";
-import { useDeleteAsset, useUploadAsset } from "@/api/projects";
+import { useDeleteAsset, useUploadAsset, useUsage } from "@/api/projects";
 import type { Asset } from "@/api/types";
 import { ConfirmDialog } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ interface AssetLibraryProps {
 /** Upload, list and delete the project's 3D models. */
 export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLibraryProps) {
   const upload = useUploadAsset(projectId);
+  const { data: usage } = useUsage();
   const del = useDeleteAsset(projectId);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -38,6 +39,17 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
   function addFiles(files: FileList | null) {
     for (const file of Array.from(files ?? [])) {
       const id = nextId.current++;
+      // Fail fast on the client; the server enforces the same limits.
+      const tooBig =
+        usage && file.size > usage.maxUploadBytes
+          ? `Too large: models can be up to ${formatBytes(usage.maxUploadBytes)}.`
+          : usage && usage.storageBytes + file.size > usage.maxStorageBytes
+            ? `Not enough storage left: ${formatBytes(usage.storageBytes)} of ${formatBytes(usage.maxStorageBytes)} used.`
+            : undefined;
+      if (tooBig) {
+        setUploads((u) => [...u, { id, name: file.name, progress: 0, error: tooBig }]);
+        continue;
+      }
       setUploads((u) => [...u, { id, name: file.name, progress: 0 }]);
       const patch = (p: Partial<Upload>) =>
         setUploads((u) => u.map((x) => (x.id === id ? { ...x, ...p } : x)));
@@ -75,7 +87,15 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
       >
         <CloudUpload className="mb-1 size-5 text-muted-foreground" />
         <span className="text-sm font-medium">Drop .glb files or browse</span>
-        <span className="text-xs text-muted-foreground">Binary glTF, up to 50 MB</span>
+        <span className="text-xs text-muted-foreground">
+          Binary glTF{usage && `, up to ${formatBytes(usage.maxUploadBytes)}`}
+        </span>
+        {usage && (
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {formatBytes(usage.storageBytes)} of {formatBytes(usage.maxStorageBytes)} used ·{" "}
+            {assets.length}/{usage.maxModelsPerProject} models
+          </span>
+        )}
       </button>
       <input
         ref={inputRef}

@@ -4,11 +4,6 @@ import { ApiError, errorMessage } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** Field-level messages from a validation error, keyed by field name. */
-export function fieldErrors(err: unknown): Record<string, string> {
-  return err instanceof ApiError && err.code === "validation" ? err.fields : {};
-}
-
 /** Shows a form-level error unless it is already shown next to a field. */
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;

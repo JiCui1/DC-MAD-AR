@@ -6,7 +6,7 @@ import { useMe } from "@/api/auth";
 import { ApiError, errorMessage } from "@/api/client";
 import { useMarkers, useProject, useSaveProject } from "@/api/projects";
 import type { Marker, ProjectDetail } from "@/api/types";
-import { AccountMenu, CenteredMessage, VerifyEmailBanner } from "@/app/layout";
+import { AccountMenu, CenteredMessage } from "@/app/layout";
 import { FullPageSpinner } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -170,7 +170,6 @@ function Editor({ project, markers }: { project: ProjectDetail; markers: Marker[
           )}
         </div>
       </header>
-      <VerifyEmailBanner />
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Left: models and placements */}

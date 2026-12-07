@@ -35,11 +35,21 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	if err != nil {
 		return nil, err
 	}
-	blobs, err := blob.NewLocal(cfg.StorageDir)
+	var blobs blob.Store
+	switch cfg.BlobDriver {
+	case "r2":
+		blobs, err = blob.NewR2(ctx, blob.R2Config{
+			Endpoint: cfg.R2Endpoint, Bucket: cfg.R2Bucket,
+			AccessKeyID: cfg.R2AccessKeyID, SecretAccessKey: cfg.R2SecretAccessKey,
+		})
+	default:
+		blobs, err = blob.NewLocal(cfg.StorageDir)
+	}
 	if err != nil {
 		_ = st.Close()
 		return nil, err
 	}
+	log.Info("blob storage", "driver", cfg.BlobDriver, "bucket", cfg.R2Bucket, "dir", cfg.StorageDir)
 
 	var mailer mail.Mailer = mail.LogMailer{Log: log}
 	if cfg.SMTPHost != "" {
@@ -48,9 +58,18 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		log.Warn("REFLECT_SMTP_HOST not set: emails will be printed to the log instead of sent")
 	}
 
-	authSvc := auth.New(st, mailer, log, auth.Config{BaseURL: cfg.BaseURL, SessionTTL: cfg.SessionTTL})
-	projectSvc := projects.New(st, blobs, log, cfg.MaxUpload)
-	api := httpapi.New(authSvc, projectSvc, log, httpapi.Config{BaseURL: cfg.BaseURL, TrustProxy: cfg.TrustProxy})
+	authSvc := auth.New(st, mailer, log, auth.Config{
+		BaseURL: cfg.BaseURL, SessionTTL: cfg.SessionTTL, RememberSessionTTL: cfg.RememberSessionTTL,
+	})
+	projectSvc := projects.New(st, blobs, log, projects.Limits{
+		MaxUploadBytes: cfg.MaxUpload, MaxProjects: cfg.MaxProjects,
+		MaxAssetsPerProject: cfg.MaxModelsPerProject, MaxStorageBytes: cfg.MaxStorage,
+	})
+	api := httpapi.New(authSvc, projectSvc, log, httpapi.Config{
+		BaseURL: cfg.BaseURL, TrustProxy: cfg.TrustProxy,
+		TurnstileSecret: cfg.TurnstileSecret, TurnstileHostnames: cfg.TurnstileHostnames,
+		TurnstileTestMode: cfg.TurnstileTestMode,
+	})
 
 	apiHandler := api.Handler()
 	webHandler := web.Handler()

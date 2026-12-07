@@ -10,7 +10,6 @@ import (
 type User struct {
 	ID              string
 	Email           string
-	PasswordHash    string
 	EmailVerifiedAt *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -31,8 +30,7 @@ type Session struct {
 type TokenPurpose string
 
 const (
-	TokenVerifyEmail   TokenPurpose = "verify_email"
-	TokenResetPassword TokenPurpose = "reset_password"
+	TokenMagicLogin TokenPurpose = "magic_login"
 )
 
 // UserToken is a single-use, expiring token sent by email. Only its hash is stored.
@@ -45,37 +43,19 @@ type UserToken struct {
 	CreatedAt time.Time
 }
 
-const (
-	PasswordMinLen = 8
-	// bcrypt ignores input beyond 72 bytes; reject rather than silently truncate.
-	PasswordMaxBytes = 72
-	EmailMaxLen      = 254
-)
+const EmailMaxLen = 254
 
 // NormalizeEmail trims and lower-cases an email address for storage and lookup.
 func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// ValidateCredentials checks a (normalized) email and a password for signup or reset.
-func ValidateCredentials(email, password string) error {
+// ValidateEmail checks an email address for passwordless sign-in.
+func ValidateEmail(email string) error {
 	var v Validator
 	v.Check(email != "", "email", "Email is required")
 	v.Check(len(email) <= EmailMaxLen && isEmail(email), "email", "Enter a valid email address")
-	checkPassword(&v, password)
 	return v.Err()
-}
-
-// ValidatePassword checks password length rules.
-func ValidatePassword(password string) error {
-	var v Validator
-	checkPassword(&v, password)
-	return v.Err()
-}
-
-func checkPassword(v *Validator, password string) {
-	v.Check(len([]rune(password)) >= PasswordMinLen, "password", "Password must be at least 8 characters")
-	v.Check(len(password) <= PasswordMaxBytes, "password", "Password must be at most 72 bytes")
 }
 
 func isEmail(s string) bool {

@@ -10,7 +10,7 @@ FRONTEND := frontend
 BACKEND  := backend
 WEB_DIST := $(BACKEND)/internal/web/dist
 
-.PHONY: help setup dev dev-api dev-web test test-go test-web e2e lint fmt build run clean
+.PHONY: help setup dev dev-api dev-web test test-go test-web e2e lint fmt build run clean provision deploy
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -64,3 +64,9 @@ run: build ## Build and run the production binary on :8080
 clean: ## Remove build output (keeps ./data)
 	rm -rf bin $(FRONTEND)/dist
 	find $(WEB_DIST) -mindepth 1 ! -name .gitkeep -delete
+
+provision: ## One-time droplet setup for ar.jiahuacui.com (see DEPLOY.md)
+	scripts/provision.sh
+
+deploy: ## Check, build, upload and activate a release (see DEPLOY.md)
+	scripts/deploy.sh

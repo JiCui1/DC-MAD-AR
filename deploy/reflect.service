@@ -1,0 +1,25 @@
+# systemd unit for Reflect AR. Installed by deploy/setup-droplet.sh.
+# Port 2570 on localhost only (agent uses 8080, the games 2567-2569); Caddy proxies to it.
+# Settings and secrets (SMTP, R2) live in /etc/reflect/reflect.env, readable by root and the reflect group.
+[Unit]
+Description=Reflect AR
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=reflect
+Group=reflect
+WorkingDirectory=/opt/reflect/current
+ExecStart=/opt/reflect/current/reflect
+EnvironmentFile=/etc/reflect/reflect.env
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/reflect/data
+
+[Install]
+WantedBy=multi-user.target

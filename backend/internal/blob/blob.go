@@ -24,7 +24,7 @@ type Object struct {
 	ModTime time.Time
 }
 
-// Store is implemented by storage backends (local disk today; S3 later).
+// Store is implemented by storage backends: Local (disk) and R2 (Cloudflare R2 / S3).
 type Store interface {
 	// Put writes r under key, replacing any existing object, and returns bytes written.
 	Put(ctx context.Context, key string, r io.Reader) (int64, error)
@@ -118,4 +118,45 @@ func (l *Local) Delete(_ context.Context, key string) error {
 		return err
 	}
 	return nil
+}
+
+// Keys lists every stored key, skipping files that are not valid keys
+// (such as leftover temporary files).
+func (l *Local) Keys() ([]string, error) {
+	var keys []string
+	err := filepath.WalkDir(l.root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(l.root, p)
+		if err != nil {
+			return err
+		}
+		if key := filepath.ToSlash(rel); ValidateKey(key) == nil {
+			keys = append(keys, key)
+		}
+		return nil
+	})
+	return keys, err
+}
+
+// CopyAll copies every blob from src to dst, overwriting what dst has under
+// the same key, and returns how many were copied. Safe to run again.
+func CopyAll(ctx context.Context, src *Local, dst Store) (int, error) {
+	keys, err := src.Keys()
+	if err != nil {
+		return 0, err
+	}
+	for i, key := range keys {
+		obj, err := src.Open(ctx, key)
+		if err != nil {
+			return i, err
+		}
+		_, err = dst.Put(ctx, key, obj)
+		_ = obj.Close()
+		if err != nil {
+			return i, fmt.Errorf("copy %s: %w", key, err)
+		}
+	}
+	return len(keys), nil
 }

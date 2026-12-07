@@ -18,6 +18,16 @@ type userDTO struct {
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
+// usageDTO is the account's usage against its limits (GET /api/usage).
+type usageDTO struct {
+	Projects            int   `json:"projects"`
+	MaxProjects         int   `json:"maxProjects"`
+	StorageBytes        int64 `json:"storageBytes"`
+	MaxStorageBytes     int64 `json:"maxStorageBytes"`
+	MaxUploadBytes      int64 `json:"maxUploadBytes"`
+	MaxModelsPerProject int   `json:"maxModelsPerProject"`
+}
+
 type vec3DTO struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
@@ -93,22 +103,19 @@ type publicAnchorDTO struct {
 
 // Requests.
 
-type credentialsRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+type magicLinkRequest struct {
+	Email             string `json:"email"`
+	Remember          bool   `json:"remember"`
+	TurnstileResponse string `json:"cf-turnstile-response"`
 }
 
 type tokenRequest struct {
 	Token string `json:"token"`
 }
 
-type emailRequest struct {
-	Email string `json:"email"`
-}
-
-type resetPasswordRequest struct {
+type consumeMagicLinkRequest struct {
 	Token    string `json:"token"`
-	Password string `json:"password"`
+	Remember bool   `json:"remember"`
 }
 
 type createProjectRequest struct {

@@ -20,7 +20,7 @@ export function LandingPage() {
               <Link to="/login">Log in</Link>
             </Button>
             <Button asChild>
-              <Link to="/signup">Get started</Link>
+              <Link to="/login">Get started</Link>
             </Button>
           </nav>
         </div>
@@ -51,7 +51,7 @@ export function LandingPage() {
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="h-11 px-5">
-                <Link to="/signup">
+                <Link to="/login">
                   Create your first project <ArrowRight />
                 </Link>
               </Button>

@@ -50,7 +50,7 @@ interface FormFieldProps extends Omit<ComponentProps<typeof Input>, "id"> {
   label: string;
   error?: string;
   description?: ReactNode;
-  /** Rendered on the label row, right-aligned (e.g. a "Forgot password?" link). */
+  /** Rendered on the label row, right-aligned for small supplemental actions. */
   labelAction?: ReactNode;
 }
 

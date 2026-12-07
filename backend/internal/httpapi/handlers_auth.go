@@ -6,12 +6,16 @@ import (
 
 const sessionCookie = "reflect_session"
 
-func (a *API) setSessionCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{
+func (a *API) setSessionCookie(w http.ResponseWriter, token string, remember bool) {
+	cookie := &http.Cookie{
 		Name: sessionCookie, Value: token, Path: "/",
-		MaxAge: int(a.auth.SessionTTL().Seconds()), HttpOnly: true,
-		Secure: a.secureCookies, SameSite: http.SameSiteLaxMode,
-	})
+		HttpOnly: true,
+		Secure:   a.secureCookies, SameSite: http.SameSiteLaxMode,
+	}
+	if remember {
+		cookie.MaxAge = int(a.auth.SessionTTL(true).Seconds())
+	}
+	http.SetCookie(w, cookie)
 }
 
 func (a *API) clearSessionCookie(w http.ResponseWriter) {
@@ -21,33 +25,35 @@ func (a *API) clearSessionCookie(w http.ResponseWriter) {
 	})
 }
 
-func (a *API) signup(w http.ResponseWriter, r *http.Request) {
-	var req credentialsRequest
+func (a *API) requestMagicLink(w http.ResponseWriter, r *http.Request) {
+	var req magicLinkRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		a.writeError(w, r, err)
 		return
 	}
-	user, token, err := a.auth.Signup(r.Context(), req.Email, req.Password)
-	if err != nil {
+	if !a.verifyTurnstile(r, req.TurnstileResponse, "login") {
+		writeAPIError(w, http.StatusForbidden, apiError{Code: "forbidden", Message: "Complete the security check and try again."})
+		return
+	}
+	if err := a.auth.RequestMagicLink(r.Context(), req.Email, req.Remember); err != nil {
 		a.writeError(w, r, err)
 		return
 	}
-	a.setSessionCookie(w, token)
-	writeJSON(w, http.StatusCreated, toUserDTO(user))
+	w.WriteHeader(http.StatusAccepted)
 }
 
-func (a *API) login(w http.ResponseWriter, r *http.Request) {
-	var req credentialsRequest
+func (a *API) consumeMagicLink(w http.ResponseWriter, r *http.Request) {
+	var req consumeMagicLinkRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		a.writeError(w, r, err)
 		return
 	}
-	user, token, err := a.auth.Login(r.Context(), req.Email, req.Password)
+	user, token, err := a.auth.ConsumeMagicLink(r.Context(), req.Token, req.Remember)
 	if err != nil {
 		a.writeError(w, r, err)
 		return
 	}
-	a.setSessionCookie(w, token)
+	a.setSessionCookie(w, token, req.Remember)
 	writeJSON(w, http.StatusOK, toUserDTO(user))
 }
 
@@ -64,54 +70,4 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toUserDTO(currentUser(r)))
-}
-
-func (a *API) verifyEmail(w http.ResponseWriter, r *http.Request) {
-	var req tokenRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	user, err := a.auth.VerifyEmail(r.Context(), req.Token)
-	if err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, toUserDTO(user))
-}
-
-func (a *API) resendVerification(w http.ResponseWriter, r *http.Request) {
-	if err := a.auth.ResendVerification(r.Context(), currentUser(r)); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusAccepted)
-}
-
-func (a *API) forgotPassword(w http.ResponseWriter, r *http.Request) {
-	var req emailRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	if err := a.auth.RequestPasswordReset(r.Context(), req.Email); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	// Always 202, whether or not the account exists.
-	w.WriteHeader(http.StatusAccepted)
-}
-
-func (a *API) resetPassword(w http.ResponseWriter, r *http.Request) {
-	var req resetPasswordRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	if err := a.auth.ResetPassword(r.Context(), req.Token, req.Password); err != nil {
-		a.writeError(w, r, err)
-		return
-	}
-	a.clearSessionCookie(w)
-	w.WriteHeader(http.StatusNoContent)
 }

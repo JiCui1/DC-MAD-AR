@@ -24,30 +24,77 @@ import (
 	"github.com/JiCui1/reflect/internal/store"
 )
 
-// DefaultMaxUploadBytes is the default per-file upload limit.
-const DefaultMaxUploadBytes = 50 << 20
+// Limits caps what one account can store. Zero fields take the defaults.
+type Limits struct {
+	MaxUploadBytes      int64 // per model file
+	MaxProjects         int   // per account
+	MaxAssetsPerProject int
+	MaxStorageBytes     int64 // all model files of an account together
+}
+
+// DefaultLimits suit a free tier: phones load models well under 25 MB, and
+// 250 MB per account keeps storage cost negligible.
+var DefaultLimits = Limits{
+	MaxUploadBytes:      25 << 20,
+	MaxProjects:         3,
+	MaxAssetsPerProject: 10,
+	MaxStorageBytes:     250 << 20,
+}
+
+func (l Limits) withDefaults() Limits {
+	if l.MaxUploadBytes <= 0 {
+		l.MaxUploadBytes = DefaultLimits.MaxUploadBytes
+	}
+	if l.MaxProjects <= 0 {
+		l.MaxProjects = DefaultLimits.MaxProjects
+	}
+	if l.MaxAssetsPerProject <= 0 {
+		l.MaxAssetsPerProject = DefaultLimits.MaxAssetsPerProject
+	}
+	if l.MaxStorageBytes <= 0 {
+		l.MaxStorageBytes = DefaultLimits.MaxStorageBytes
+	}
+	return l
+}
 
 const filenameMaxLen = 200
 
 // Service implements project workflows.
 type Service struct {
-	store          store.Store
-	blobs          blob.Store
-	log            *slog.Logger
-	maxUploadBytes int64
-	now            func() time.Time
+	store  store.Store
+	blobs  blob.Store
+	log    *slog.Logger
+	limits Limits
+	now    func() time.Time
 }
 
-// New creates a Service. maxUploadBytes <= 0 means DefaultMaxUploadBytes.
-func New(st store.Store, blobs blob.Store, log *slog.Logger, maxUploadBytes int64) *Service {
-	if maxUploadBytes <= 0 {
-		maxUploadBytes = DefaultMaxUploadBytes
-	}
-	return &Service{store: st, blobs: blobs, log: log, maxUploadBytes: maxUploadBytes, now: time.Now}
+// New creates a Service.
+func New(st store.Store, blobs blob.Store, log *slog.Logger, limits Limits) *Service {
+	return &Service{store: st, blobs: blobs, log: log, limits: limits.withDefaults(), now: time.Now}
 }
 
 // MaxUploadBytes is the per-file upload limit.
-func (s *Service) MaxUploadBytes() int64 { return s.maxUploadBytes }
+func (s *Service) MaxUploadBytes() int64 { return s.limits.MaxUploadBytes }
+
+// Usage is what an account has used against its limits.
+type Usage struct {
+	Projects     int
+	StorageBytes int64
+	Limits       Limits
+}
+
+// Usage reports the user's project count and storage against the limits.
+func (s *Service) Usage(ctx context.Context, user *domain.User) (*Usage, error) {
+	projects, err := s.store.CountProjectsByOwner(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	bytes, err := s.store.SumAssetBytesByOwner(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Usage{Projects: projects, StorageBytes: bytes, Limits: s.limits}, nil
+}
 
 // List returns the user's projects, most recently updated first.
 func (s *Service) List(ctx context.Context, user *domain.User) ([]domain.ProjectSummary, error) {
@@ -68,7 +115,17 @@ func (s *Service) Create(ctx context.Context, user *domain.User, title string) (
 		ID: domain.NewID(), OwnerID: user.ID, Title: title, Slug: domain.NewSlug(),
 		TrackingMode: domain.TrackingMarker, CreatedAt: now, UpdatedAt: now,
 	}
-	if err := s.store.CreateProject(ctx, &p); err != nil {
+	err := s.store.InTx(ctx, func(tx store.Store) error {
+		n, err := tx.CountProjectsByOwner(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if n >= s.limits.MaxProjects {
+			return limitError("project", fmt.Sprintf("You can have up to %d projects. Delete one to create another.", s.limits.MaxProjects))
+		}
+		return tx.CreateProject(ctx, &p)
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &domain.ProjectDetail{Project: p, Assets: []domain.Asset{}, Anchors: []domain.Anchor{}}, nil
@@ -254,12 +311,18 @@ func (s *Service) UploadAsset(ctx context.Context, user *domain.User, projectID,
 	if !strings.EqualFold(path.Ext(filename), ".glb") {
 		return nil, &domain.ValidationError{Fields: map[string]string{"file": "Only .glb (binary glTF) models are supported"}}
 	}
-	n, err := s.store.CountAssetsByProject(ctx, p.ID)
+	// Cheap checks before reading the body; they are repeated in the
+	// transaction below so concurrent uploads cannot overshoot.
+	if err := s.checkAssetCount(ctx, s.store, p.ID); err != nil {
+		return nil, err
+	}
+	used, err := s.store.SumAssetBytesByOwner(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	if n >= domain.MaxAssetsPerProject {
-		return nil, &domain.ValidationError{Fields: map[string]string{"file": fmt.Sprintf("A project can have at most %d assets", domain.MaxAssetsPerProject)}}
+	remaining := s.limits.MaxStorageBytes - used
+	if remaining <= 0 {
+		return nil, s.storageFullError(used)
 	}
 
 	// Sniff the glTF binary magic before storing anything.
@@ -275,18 +338,35 @@ func (s *Service) UploadAsset(ctx context.Context, user *domain.User, projectID,
 	}
 	asset.StorageKey = fmt.Sprintf("projects/%s/%s.glb", p.ID, asset.ID)
 
-	limited := &limitReader{r: br, remaining: s.maxUploadBytes}
-	size, err := s.blobs.Put(ctx, asset.StorageKey, limited)
+	// Read at most what still fits: the file limit, or the storage left.
+	readLimit := min(s.limits.MaxUploadBytes, remaining)
+	size, err := s.blobs.Put(ctx, asset.StorageKey, &limitReader{r: br, remaining: readLimit})
 	if err != nil {
 		s.deleteBlob(ctx, asset.StorageKey)
 		if errors.Is(err, domain.ErrTooLarge) {
+			if readLimit < s.limits.MaxUploadBytes {
+				return nil, s.storageFullError(used)
+			}
 			return nil, domain.ErrTooLarge
 		}
 		return nil, fmt.Errorf("store upload: %w", err)
 	}
 	asset.SizeBytes = size
 
-	if err := s.store.CreateAsset(ctx, asset); err != nil {
+	err = s.store.InTx(ctx, func(tx store.Store) error {
+		if err := s.checkAssetCount(ctx, tx, p.ID); err != nil {
+			return err
+		}
+		used, err := tx.SumAssetBytesByOwner(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if used+size > s.limits.MaxStorageBytes {
+			return s.storageFullError(used)
+		}
+		return tx.CreateAsset(ctx, asset)
+	})
+	if err != nil {
 		s.deleteBlob(ctx, asset.StorageKey)
 		return nil, err
 	}
@@ -345,6 +425,34 @@ func (s *Service) OpenAssetContent(ctx context.Context, user *domain.User, asset
 		return nil, nil, err
 	}
 	return a, obj, nil
+}
+
+func (s *Service) checkAssetCount(ctx context.Context, st store.Store, projectID string) error {
+	n, err := st.CountAssetsByProject(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	if n >= s.limits.MaxAssetsPerProject {
+		return limitError("file", fmt.Sprintf("A project can have up to %d models.", s.limits.MaxAssetsPerProject))
+	}
+	return nil
+}
+
+func (s *Service) storageFullError(used int64) error {
+	return limitError("file", fmt.Sprintf("Not enough storage left: %s of %s used. Delete models you no longer need.",
+		formatMB(used), formatMB(s.limits.MaxStorageBytes)))
+}
+
+func limitError(field, msg string) error {
+	return &domain.ValidationError{Fields: map[string]string{field: msg}}
+}
+
+func formatMB(b int64) string {
+	mb := float64(b) / (1 << 20)
+	if mb == float64(int64(mb)) {
+		return fmt.Sprintf("%d MB", int64(mb))
+	}
+	return fmt.Sprintf("%.1f MB", mb)
 }
 
 func (s *Service) loadOwned(ctx context.Context, st store.Store, user *domain.User, projectID string) (*domain.Project, error) {

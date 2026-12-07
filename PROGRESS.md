@@ -8,7 +8,7 @@ planned work here and check items off when they are implemented and verified.
 The core authoring and sharing flow is implemented: accounts, projects, `.glb`
 uploads, marker placement and transform editing, publishing, and the browser AR
 viewer. The built-in marker catalog is fixed to Hiro and five Reflect AR
-patterns (A–E). Persistence currently uses SQLite and local disk storage.
+patterns (A–E). Persistence uses SQLite, with uploaded files on local disk or Cloudflare R2.
 
 Known limitations:
 
@@ -16,7 +16,7 @@ Known limitations:
   and browsers.
 - The viewer loads pinned AR libraries from a CDN.
 - The rate limiter is in-memory and intended for a single server instance.
-- Password-reset email is sent synchronously.
+- Magic-link email is sent synchronously.
 
 ## Backlog
 
@@ -56,8 +56,6 @@ clear and robust for projects with several models and markers.
 - [ ] Add Google sign-in / sign-up using a secure OAuth or OpenID Connect flow.
 - [ ] Support linking Google sign-in to an existing account with the same
   verified email, without allowing account takeover.
-- [ ] Improve account email flows, including verification, resend, and
-  password-reset delivery and user feedback.
 - [ ] Add a transactional email service integration (for example, Resend,
   Postmark, or SendGrid) alongside the current SMTP/log mailers.
 - [ ] Handle delivery failures and retries reliably; consider sending emails
@@ -69,5 +67,5 @@ clear and robust for projects with several models and markers.
 - [ ] Add image tracking.
 - [ ] Add GPS/location-based anchors.
 - [ ] Support image planes as an additional asset type.
-- [ ] Add object storage (for example, S3).
+- [x] Add object storage: Cloudflare R2 (`REFLECT_BLOB_DRIVER=r2`), with per-account limits.
 - [ ] Consider teams and billing.

@@ -1,4 +1,4 @@
-import { LogOut, MailWarning, Monitor, Moon, Sun } from "lucide-react";
+import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import type { ReactNode } from "react";
 import {
@@ -10,8 +10,7 @@ import {
   useNavigate,
   useRouteError,
 } from "react-router";
-import { toast } from "sonner";
-import { useLogout, useMe, useResendVerification } from "@/api/auth";
+import { useLogout, useMe } from "@/api/auth";
 import { errorMessage } from "@/api/client";
 import { FullPageSpinner, Logo } from "@/components/common";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -43,13 +42,15 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Renders child routes only for logged-out users; otherwise goes to the dashboard. */
+/** Redirects signed-in guests to the dashboard, except for magic-link confirmation. */
 export function RequireGuest() {
   const { data: user, isPending } = useMe();
   const location = useLocation();
   if (isPending) return <FullPageSpinner />;
-  // A password reset link must work even if some other session is active.
-  if (user && location.pathname !== "/reset-password") return <Navigate to="/projects" replace />;
+  // A magic link must be consumable even if another session is active.
+  const hasMagicLinkToken =
+    location.pathname === "/login" && new URLSearchParams(location.search).has("token");
+  if (user && !hasMagicLinkToken) return <Navigate to="/projects" replace />;
   return <Outlet />;
 }
 
@@ -57,7 +58,6 @@ export function AppLayout() {
   return (
     <div className="flex min-h-full flex-col bg-muted/30">
       <AppHeader />
-      <VerifyEmailBanner />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <Outlet />
       </main>
@@ -150,37 +150,6 @@ export function AccountMenu({ email }: { email: string }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-export function VerifyEmailBanner() {
-  const { data: user } = useMe();
-  const resend = useResendVerification();
-  if (!user || user.emailVerified) return null;
-  return (
-    <div className="no-print border-b bg-amber-50 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6">
-        <MailWarning className="size-4 shrink-0" />
-        <span>
-          Confirm your email address to publish projects. We sent a link to{" "}
-          <strong className="font-medium">{user.email}</strong>.
-        </span>
-        <Button
-          variant="link"
-          size="sm"
-          className="h-auto p-0 text-amber-900 underline dark:text-amber-200"
-          disabled={resend.isPending || resend.isSuccess}
-          onClick={() =>
-            resend.mutate(undefined, {
-              onSuccess: () => toast.success("Confirmation email sent"),
-              onError: (err) => toast.error(errorMessage(err)),
-            })
-          }
-        >
-          {resend.isSuccess ? "Sent" : "Resend link"}
-        </Button>
-      </div>
-    </div>
   );
 }
 

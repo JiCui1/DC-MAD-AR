@@ -34,7 +34,6 @@ type Users interface {
 	CreateUser(ctx context.Context, u *domain.User) error
 	GetUserByID(ctx context.Context, id string) (*domain.User, error)
 	GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
-	SetUserPassword(ctx context.Context, userID, passwordHash string, at time.Time) error
 	SetUserEmailVerified(ctx context.Context, userID string, at time.Time) error
 }
 
@@ -59,6 +58,7 @@ type Projects interface {
 	GetProject(ctx context.Context, id string) (*domain.Project, error)
 	GetProjectBySlug(ctx context.Context, slug string) (*domain.Project, error)
 	ListProjectsByOwner(ctx context.Context, ownerID string) ([]domain.ProjectSummary, error)
+	CountProjectsByOwner(ctx context.Context, ownerID string) (int, error)
 	UpdateProject(ctx context.Context, p *domain.Project) error
 	// SetProjectThumbnail records when the preview image changed (nil: removed).
 	// It does not bump updated_at: previews are derived, not edits.
@@ -71,6 +71,8 @@ type Assets interface {
 	GetAsset(ctx context.Context, id string) (*domain.Asset, error)
 	ListAssetsByProject(ctx context.Context, projectID string) ([]domain.Asset, error)
 	CountAssetsByProject(ctx context.Context, projectID string) (int, error)
+	// SumAssetBytesByOwner is the total size of every asset in the owner's projects.
+	SumAssetBytesByOwner(ctx context.Context, ownerID string) (int64, error)
 	DeleteAsset(ctx context.Context, id string) error
 }
 

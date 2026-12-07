@@ -19,6 +19,19 @@ func (a *API) listMarkers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (a *API) usage(w http.ResponseWriter, r *http.Request) {
+	u, err := a.projects.Usage(r.Context(), currentUser(r))
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, usageDTO{
+		Projects: u.Projects, MaxProjects: u.Limits.MaxProjects,
+		StorageBytes: u.StorageBytes, MaxStorageBytes: u.Limits.MaxStorageBytes,
+		MaxUploadBytes: u.Limits.MaxUploadBytes, MaxModelsPerProject: u.Limits.MaxAssetsPerProject,
+	})
+}
+
 func (a *API) listProjects(w http.ResponseWriter, r *http.Request) {
 	list, err := a.projects.List(r.Context(), currentUser(r))
 	if err != nil {

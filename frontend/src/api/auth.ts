@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
-import type { Credentials, User } from "./types";
+import type { User } from "./types";
 
 export const meQueryKey = ["me"] as const;
 
@@ -32,17 +32,24 @@ function useSetMe() {
 }
 
 export function useLogin() {
-  const setMe = useSetMe();
   return useMutation({
-    mutationFn: (c: Credentials) => api<User>("/auth/login", { method: "POST", body: c }),
-    onSuccess: setMe,
+    mutationFn: (v: { email: string; remember: boolean; turnstileResponse: string }) =>
+      api<void>("/auth/magic-link", {
+        method: "POST",
+        body: {
+          email: v.email,
+          remember: v.remember,
+          "cf-turnstile-response": v.turnstileResponse,
+        },
+      }),
   });
 }
 
-export function useSignup() {
+export function useConsumeMagicLink() {
   const setMe = useSetMe();
   return useMutation({
-    mutationFn: (c: Credentials) => api<User>("/auth/signup", { method: "POST", body: c }),
+    mutationFn: (v: { token: string; remember: boolean }) =>
+      api<User>("/auth/magic-link/consume", { method: "POST", body: v }),
     onSuccess: setMe,
   });
 }
@@ -52,37 +59,5 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
     onSettled: () => setMe(null),
-  });
-}
-
-export function useVerifyEmail() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (token: string) =>
-      api<User>("/auth/verify-email", { method: "POST", body: { token } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: meQueryKey }),
-  });
-}
-
-export function useResendVerification() {
-  return useMutation({
-    mutationFn: () => api<void>("/auth/resend-verification", { method: "POST" }),
-  });
-}
-
-export function useForgotPassword() {
-  return useMutation({
-    mutationFn: (email: string) =>
-      api<void>("/auth/forgot-password", { method: "POST", body: { email } }),
-  });
-}
-
-export function useResetPassword() {
-  const setMe = useSetMe();
-  return useMutation({
-    mutationFn: (v: { token: string; password: string }) =>
-      api<void>("/auth/reset-password", { method: "POST", body: v }),
-    // The server revokes every session on reset.
-    onSuccess: () => setMe(null),
   });
 }

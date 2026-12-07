@@ -1,12 +1,36 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, uploadFile } from "./client";
-import type { Asset, Marker, ProjectDetail, ProjectSummary, SaveProjectRequest } from "./types";
+import type {
+  Asset,
+  Marker,
+  ProjectDetail,
+  ProjectSummary,
+  SaveProjectRequest,
+  Usage,
+} from "./types";
 
 export const projectKeys = {
   all: ["projects"] as const,
   list: () => [...projectKeys.all, "list"] as const,
   detail: (id: string) => [...projectKeys.all, "detail", id] as const,
+  usage: () => ["usage"] as const,
 };
+
+/** Project count and storage used, against the account's limits. */
+export function useUsage() {
+  return useQuery({
+    queryKey: projectKeys.usage(),
+    queryFn: ({ signal }) => api<Usage>("/usage", { signal }),
+  });
+}
+
+/** Refreshes the dashboard list and the usage numbers after a change that affects both. */
+function invalidateListAndUsage(qc: QueryClient) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: projectKeys.list() }),
+    qc.invalidateQueries({ queryKey: projectKeys.usage() }),
+  ]);
+}
 
 export function useMarkers() {
   return useQuery({
@@ -37,7 +61,7 @@ export function useCreateProject() {
       api<ProjectDetail>("/projects", { method: "POST", body: { title } }),
     onSuccess: (p) => {
       qc.setQueryData(projectKeys.detail(p.id), p);
-      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+      return invalidateListAndUsage(qc);
     },
   });
 }
@@ -48,7 +72,7 @@ export function useDeleteProject() {
     mutationFn: (id: string) => api<void>(`/projects/${id}`, { method: "DELETE" }),
     onSuccess: (_d, id) => {
       qc.removeQueries({ queryKey: projectKeys.detail(id) });
-      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+      return invalidateListAndUsage(qc);
     },
   });
 }
@@ -74,7 +98,7 @@ export function useUploadAsset(projectId: string) {
       qc.setQueryData<ProjectDetail>(projectKeys.detail(projectId), (p) =>
         p ? { ...p, assets: [...p.assets, asset] } : p,
       );
-      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+      return invalidateListAndUsage(qc);
     },
   });
 }
@@ -95,7 +119,7 @@ export function useDeleteAsset(projectId: string) {
             }
           : p,
       );
-      return qc.invalidateQueries({ queryKey: projectKeys.list() });
+      return invalidateListAndUsage(qc);
     },
   });
 }

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { errorMessage } from "@/api/client";
-import { useCreateProject, useDeleteProject, useProjects } from "@/api/projects";
-import type { ProjectSummary } from "@/api/types";
+import { useCreateProject, useDeleteProject, useProjects, useUsage } from "@/api/projects";
+import type { ProjectSummary, Usage } from "@/api/types";
 import { ConfirmDialog } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { formatRelative } from "@/lib/format";
+import { formatBytes, formatRelative } from "@/lib/format";
 import { Notice } from "../auth/shared";
 
 export function ProjectsPage() {
   const { data: projects, isPending, error } = useProjects();
+  const { data: usage } = useUsage();
   const create = useCreateProject();
+  const atLimit = usage !== undefined && usage.projects >= usage.maxProjects;
   const navigate = useNavigate();
 
   function onCreate() {
@@ -42,7 +44,7 @@ export function ProjectsPage() {
   }
 
   const newButton = (label: string) => (
-    <Button onClick={onCreate} disabled={create.isPending}>
+    <Button onClick={onCreate} disabled={create.isPending || atLimit}>
       {create.isPending ? <Spinner /> : <Plus />}
       {label}
     </Button>
@@ -56,8 +58,18 @@ export function ProjectsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Each project is one AR experience: 3D models pinned to printable markers.
           </p>
+          {usage && <UsageLine usage={usage} />}
         </div>
-        {projects && projects.length > 0 && newButton("New project")}
+        {projects && projects.length > 0 && (
+          <div className="flex flex-col items-end gap-1.5">
+            {newButton("New project")}
+            {atLimit && (
+              <p className="text-xs text-muted-foreground">
+                Project limit reached. Delete one to create another.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {isPending ? (
@@ -182,6 +194,23 @@ function ProjectCard({ project: p }: { project: ProjectSummary }) {
         }
       />
     </li>
+  );
+}
+
+/** "2 of 3 projects · 140 MB of 250 MB used", in amber once a limit is reached. */
+function UsageLine({ usage }: { usage: Usage }) {
+  const full = (used: number, max: number) =>
+    used >= max ? "font-medium text-amber-700 dark:text-amber-400" : undefined;
+  return (
+    <p className="mt-2 font-mono text-xs text-muted-foreground">
+      <span className={full(usage.projects, usage.maxProjects)}>
+        {usage.projects} of {usage.maxProjects} projects
+      </span>
+      {" · "}
+      <span className={full(usage.storageBytes, usage.maxStorageBytes)}>
+        {formatBytes(usage.storageBytes)} of {formatBytes(usage.maxStorageBytes)} used
+      </span>
+    </p>
   );
 }
 

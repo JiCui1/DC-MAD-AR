@@ -74,7 +74,6 @@ const (
 	TitleMaxLen          = 100
 	MaxThumbnailBytes    = 2 << 20
 	MaxAnchorsPerProject = 20
-	MaxAssetsPerProject  = 50
 	// Bounds keep transforms sane; markers are ~1 unit wide in A-Frame.
 	MaxAbsPosition = 100.0
 	MaxAbsRotation = 360.0

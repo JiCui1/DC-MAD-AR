@@ -54,6 +54,15 @@ func (s *Store) CountAssetsByProject(ctx context.Context, projectID string) (int
 	return n, s.mapErr(err)
 }
 
+func (s *Store) SumAssetBytesByOwner(ctx context.Context, ownerID string) (int64, error) {
+	var n int64
+	err := s.q.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(a.size_bytes), 0)
+		FROM assets a JOIN projects p ON p.id = a.project_id
+		WHERE p.owner_id = ?`, ownerID).Scan(&n)
+	return n, s.mapErr(err)
+}
+
 func (s *Store) DeleteAsset(ctx context.Context, id string) error {
 	return s.execOne(ctx, `DELETE FROM assets WHERE id = ?`, id)
 }

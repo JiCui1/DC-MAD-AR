@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/JiCui1/reflect/internal/auth"
 	"github.com/JiCui1/reflect/internal/projects"
@@ -23,19 +24,27 @@ type Config struct {
 	// TrustProxy makes rate limiting use X-Forwarded-For. Enable only behind a proxy you control.
 	TrustProxy bool
 	// DisableRateLimit turns off auth rate limiting (tests).
-	DisableRateLimit bool
+	DisableRateLimit    bool
+	TurnstileSecret     string
+	TurnstileHostnames  []string
+	TurnstileTestMode   bool
+	TurnstileHTTPClient *http.Client
 }
 
 // API holds handler dependencies.
 type API struct {
-	auth           *auth.Service
-	projects       *projects.Service
-	log            *slog.Logger
-	baseURL        string
-	secureCookies  bool
-	allowedOrigins []string
-	trustProxy     bool
-	authLimiter    *rateLimiter
+	auth                *auth.Service
+	projects            *projects.Service
+	log                 *slog.Logger
+	baseURL             string
+	secureCookies       bool
+	allowedOrigins      []string
+	trustProxy          bool
+	authLimiter         *rateLimiter
+	turnstileSecret     string
+	turnstileHostnames  map[string]struct{}
+	turnstileTestMode   bool
+	turnstileHTTPClient *http.Client
 }
 
 // New creates the API.
@@ -44,11 +53,26 @@ func New(authSvc *auth.Service, projectSvc *projects.Service, log *slog.Logger, 
 		log = discardLogger
 	}
 	base := strings.TrimRight(cfg.BaseURL, "/")
+	turnstileHostnames := make(map[string]struct{}, len(cfg.TurnstileHostnames))
+	for _, hostname := range cfg.TurnstileHostnames {
+		hostname = strings.ToLower(strings.TrimSpace(hostname))
+		if hostname != "" {
+			turnstileHostnames[hostname] = struct{}{}
+		}
+	}
+	turnstileClient := cfg.TurnstileHTTPClient
+	if turnstileClient == nil {
+		turnstileClient = &http.Client{Timeout: 10 * time.Second}
+	}
 	a := &API{
 		auth: authSvc, projects: projectSvc, log: log,
-		baseURL:       base,
-		secureCookies: strings.HasPrefix(base, "https://"),
-		trustProxy:    cfg.TrustProxy,
+		baseURL:             base,
+		secureCookies:       strings.HasPrefix(base, "https://"),
+		trustProxy:          cfg.TrustProxy,
+		turnstileSecret:     cfg.TurnstileSecret,
+		turnstileHostnames:  turnstileHostnames,
+		turnstileTestMode:   cfg.TurnstileTestMode,
+		turnstileHTTPClient: turnstileClient,
 	}
 	if u, err := url.Parse(base); err == nil && u.Host != "" {
 		a.allowedOrigins = []string{u.Scheme + "://" + u.Host}
@@ -66,15 +90,12 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/healthz", a.healthz)
 	mux.HandleFunc("GET /api/markers", a.listMarkers)
 
-	mux.HandleFunc("POST /api/auth/signup", a.limit(a.signup))
-	mux.HandleFunc("POST /api/auth/login", a.limit(a.login))
+	mux.HandleFunc("POST /api/auth/magic-link", a.limit(a.requestMagicLink))
+	mux.HandleFunc("POST /api/auth/magic-link/consume", a.limit(a.consumeMagicLink))
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("GET /api/auth/me", a.requireUser(a.me))
-	mux.HandleFunc("POST /api/auth/verify-email", a.limit(a.verifyEmail))
-	mux.HandleFunc("POST /api/auth/resend-verification", a.requireUser(a.limit(a.resendVerification)))
-	mux.HandleFunc("POST /api/auth/forgot-password", a.limit(a.forgotPassword))
-	mux.HandleFunc("POST /api/auth/reset-password", a.limit(a.resetPassword))
 
+	mux.HandleFunc("GET /api/usage", a.requireUser(a.usage))
 	mux.HandleFunc("GET /api/projects", a.requireUser(a.listProjects))
 	mux.HandleFunc("POST /api/projects", a.requireUser(a.createProject))
 	mux.HandleFunc("GET /api/projects/{id}", a.requireUser(a.getProject))

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -16,8 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"golang.org/x/crypto/bcrypt"
+	"time"
 
 	"github.com/JiCui1/reflect/internal/auth"
 	"github.com/JiCui1/reflect/internal/blob"
@@ -34,9 +34,82 @@ type env struct {
 	srv     *httptest.Server
 	mail    *mail.Recorder
 	blobDir string
+	store   *sqlstore.Store
+}
+
+type turnstileRoundTripper struct{}
+
+func (turnstileRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.String() != "https://challenges.cloudflare.com/turnstile/v0/siteverify" {
+		return nil, fmt.Errorf("unexpected Siteverify URL %q", req.URL)
+	}
+	if err := req.ParseForm(); err != nil {
+		return nil, err
+	}
+	if req.Form.Get("secret") != "test-secret" {
+		return nil, fmt.Errorf("unexpected Siteverify secret")
+	}
+
+	token := req.Form.Get("response")
+	result := map[string]any{"success": true, "action": "login", "hostname": "app.test"}
+	switch token {
+	case "wrong-action":
+		result["action"] = "signup"
+	case "wrong-host":
+		result["hostname"] = "attacker.test"
+	case "invalid-captcha":
+		result["success"] = false
+	}
+	body, err := json.Marshal(result)
+	if err != nil {
+		return nil, err
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(bytes.NewReader(body)),
+		Request:    req,
+	}, nil
+}
+
+type turnstileTestKeyRoundTripper struct{}
+
+func (turnstileTestKeyRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := req.ParseForm(); err != nil {
+		return nil, err
+	}
+	if req.Form.Get("secret") != "1x0000000000000000000000000000000AA" ||
+		req.Form.Get("response") != "XXXX.DUMMY.TOKEN.XXXX" {
+		return nil, fmt.Errorf("unexpected Cloudflare test credentials")
+	}
+	body := []byte(`{"success":true,"hostname":"example.com","error-codes":[]}`)
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(bytes.NewReader(body)),
+		Request:    req,
+	}, nil
 }
 
 func newEnv(t *testing.T) *env {
+	return newEnvWithTurnstile(t, httpapi.Config{
+		BaseURL: "http://app.test", DisableRateLimit: true,
+		TurnstileSecret: "test-secret", TurnstileHostnames: []string{"app.test"},
+		TurnstileHTTPClient: &http.Client{Transport: turnstileRoundTripper{}},
+	})
+}
+
+func newTestTurnstileEnv(t *testing.T) *env {
+	return newEnvWithTurnstile(t, httpapi.Config{
+		BaseURL: "http://localhost:5173", DisableRateLimit: true,
+		TurnstileSecret:     "1x0000000000000000000000000000000AA",
+		TurnstileHostnames:  []string{"localhost", "127.0.0.1"},
+		TurnstileTestMode:   true,
+		TurnstileHTTPClient: &http.Client{Transport: turnstileTestKeyRoundTripper{}},
+	})
+}
+
+func newEnvWithTurnstile(t *testing.T, turnstileConfig httpapi.Config) *env {
 	t.Helper()
 	dir := t.TempDir()
 	st, err := sqlstore.OpenSQLite(context.Background(), filepath.Join(dir, "test.db"))
@@ -51,12 +124,15 @@ func newEnv(t *testing.T) *env {
 	}
 	log := slog.New(slog.DiscardHandler)
 	rec := &mail.Recorder{}
-	authSvc := auth.New(st, rec, log, auth.Config{BaseURL: "http://app.test", BcryptCost: bcrypt.MinCost})
-	projectSvc := projects.New(st, blobs, log, 1024) // 1 KiB limit to exercise "too large"
-	api := httpapi.New(authSvc, projectSvc, log, httpapi.Config{BaseURL: "http://app.test", DisableRateLimit: true})
+	authSvc := auth.New(st, rec, log, auth.Config{BaseURL: "http://app.test"})
+	// Tiny limits so tests can reach them: 1 KiB per file, 3 KiB per account.
+	projectSvc := projects.New(st, blobs, log, projects.Limits{
+		MaxUploadBytes: 1024, MaxProjects: 3, MaxAssetsPerProject: 4, MaxStorageBytes: 3 * 1024,
+	})
+	api := httpapi.New(authSvc, projectSvc, log, turnstileConfig)
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, mail: rec, blobDir: blobDir}
+	return &env{t: t, srv: srv, mail: rec, blobDir: blobDir, store: st}
 }
 
 type client struct {
@@ -141,7 +217,7 @@ func expect(t *testing.T, r resp, status int) {
 	}
 }
 
-var tokenRe = regexp.MustCompile(`token=([^\s]+)`)
+var tokenRe = regexp.MustCompile(`token=([^&\s]+)`)
 
 func (e *env) lastToken() string {
 	e.t.Helper()
@@ -160,15 +236,15 @@ func (e *env) lastToken() string {
 func (e *env) signup(email string) *client {
 	e.t.Helper()
 	c := e.client()
-	expect(e.t, c.do("POST", "/api/auth/signup", map[string]string{"email": email, "password": "correct horse"}), 201)
+	expect(e.t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": email, "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	expect(e.t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": e.lastToken(), "remember": false}), 200)
 	return c
 }
 
 func (e *env) verifiedUser(email string) *client {
-	e.t.Helper()
-	c := e.signup(email)
-	expect(e.t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": e.lastToken()}), 200)
-	return c
+	return e.signup(email)
 }
 
 // A minimal byte sequence that passes the .glb magic check.
@@ -207,7 +283,7 @@ func anchor(assetID, marker string) map[string]any {
 
 // ---- auth -------------------------------------------------------------------
 
-func TestSignupLoginLogout(t *testing.T) {
+func TestMagicLinkLoginLogout(t *testing.T) {
 	e := newEnv(t)
 	c := e.signup("Ada@Example.com ")
 
@@ -218,100 +294,164 @@ func TestSignupLoginLogout(t *testing.T) {
 		EmailVerified bool   `json:"emailVerified"`
 	}
 	r.json(t, &me)
-	if me.Email != "ada@example.com" || me.EmailVerified {
+	if me.Email != "ada@example.com" || !me.EmailVerified {
 		t.Fatalf("me = %+v", me)
 	}
 
 	expect(t, c.do("POST", "/api/auth/logout", nil), 204)
 	expect(t, c.do("GET", "/api/auth/me", nil), 401)
 
-	bad := c.do("POST", "/api/auth/login", map[string]string{"email": "ada@example.com", "password": "wrong password"})
-	expect(t, bad, 401)
-	if code := bad.errorCode(t); code != "invalid_credentials" {
-		t.Fatalf("code = %q", code)
-	}
-	unknown := c.do("POST", "/api/auth/login", map[string]string{"email": "nobody@example.com", "password": "whatever1"})
-	expect(t, unknown, 401)
-
-	expect(t, c.do("POST", "/api/auth/login", map[string]string{"email": "ADA@example.com", "password": "correct horse"}), 200)
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "ADA@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	expect(t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": e.lastToken(), "remember": false}), 200)
 	expect(t, c.do("GET", "/api/auth/me", nil), 200)
 }
 
-func TestSignupValidation(t *testing.T) {
+func TestMagicLinkValidationAndEnumerationResistance(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	r := c.do("POST", "/api/auth/signup", map[string]string{"email": "not-an-email", "password": "short"})
+	r := c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "not-an-email", "remember": false, "cf-turnstile-response": "valid-token",
+	})
 	expect(t, r, 422)
 	var body struct {
 		Error struct{ Fields map[string]string } `json:"error"`
 	}
 	r.json(t, &body)
-	if body.Error.Fields["email"] == "" || body.Error.Fields["password"] == "" {
+	if body.Error.Fields["email"] == "" {
 		t.Fatalf("fields = %v", body.Error.Fields)
 	}
 
-	e.signup("dup@example.com")
-	expect(t, e.client().do("POST", "/api/auth/signup", map[string]string{"email": "dup@example.com", "password": "another one"}), 422)
-
-	expect(t, c.do("POST", "/api/auth/signup", map[string]any{"email": "x@example.com", "password": "longenough", "admin": true}), 400)
+	before := len(e.mail.Messages())
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "unknown@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	if len(e.mail.Messages()) != before+1 {
+		t.Fatal("magic link should be sent for a new address")
+	}
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "x@example.com", "remember": false, "admin": true, "cf-turnstile-response": "valid-token",
+	}), 400)
 }
 
-func TestEmailVerification(t *testing.T) {
+func TestTurnstileRejectsInvalidActionHostnameAndToken(t *testing.T) {
 	e := newEnv(t)
-	c := e.signup("v@example.com")
-	token := e.lastToken()
+	c := e.client()
+	for _, token := range []string{"", "wrong-action", "wrong-host", "invalid-captcha"} {
+		r := c.do("POST", "/api/auth/magic-link", map[string]any{
+			"email": "blocked@example.com", "remember": false, "cf-turnstile-response": token,
+		})
+		expect(t, r, 403)
+	}
+	if len(e.mail.Messages()) != 0 {
+		t.Fatal("rejected Turnstile tokens must not send email")
+	}
+}
 
-	expect(t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": "bogus"}), 400)
-	expect(t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": token}), 200)
-	// Single use.
-	r := c.do("POST", "/api/auth/verify-email", map[string]string{"token": token})
+func TestCloudflareOfficialTestCredentialsWorkInLocalTestMode(t *testing.T) {
+	e := newTestTurnstileEnv(t)
+	c := e.client()
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "test-key@example.com", "remember": false,
+		"cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX",
+	}), 202)
+	expect(t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{
+		"token": e.lastToken(), "remember": false,
+	}), 200)
+}
+
+func TestPasswordHashesAreNotStored(t *testing.T) {
+	e := newEnv(t)
+	rows, err := e.store.DB().Query(`PRAGMA table_info(users)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, columnType string
+		var notNull, primaryKey int
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			t.Fatal(err)
+		}
+		if name == "password_hash" {
+			t.Fatal("password_hash column should have been removed by migration")
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMagicLinkIsSingleUse(t *testing.T) {
+	e := newEnv(t)
+	c := e.client()
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "v@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	token := e.lastToken()
+	expect(t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": token, "remember": false}), 200)
+	r := c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": token, "remember": false})
 	expect(t, r, 400)
 	if r.errorCode(t) != "invalid_token" {
 		t.Fatal("expected invalid_token")
 	}
 }
 
-func TestResendVerificationInvalidatesOldToken(t *testing.T) {
+func TestMagicLinkExpires(t *testing.T) {
 	e := newEnv(t)
-	c := e.signup("r@example.com")
-	old := e.lastToken()
-	expect(t, c.do("POST", "/api/auth/resend-verification", nil), 202)
-	fresh := e.lastToken()
-	expect(t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": old}), 400)
-	expect(t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": fresh}), 200)
+	c := e.client()
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "expired@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	token := e.lastToken()
+	_, err := e.store.DB().Exec(`UPDATE user_tokens SET expires_at = ?`, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": token, "remember": false})
+	expect(t, r, 400)
+	if r.errorCode(t) != "invalid_token" {
+		t.Fatal("expected expired link to be rejected")
+	}
 }
 
-func TestPasswordReset(t *testing.T) {
+func TestNewMagicLinkInvalidatesOlderLink(t *testing.T) {
 	e := newEnv(t)
-	c := e.signup("p@example.com")
-	other := e.client()
-	expect(t, other.do("POST", "/api/auth/login", map[string]string{"email": "p@example.com", "password": "correct horse"}), 200)
+	c := e.client()
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "r@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	old := e.lastToken()
+	expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+		"email": "r@example.com", "remember": false, "cf-turnstile-response": "valid-token",
+	}), 202)
+	fresh := e.lastToken()
+	expect(t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": old, "remember": false}), 400)
+	expect(t, c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": fresh, "remember": false}), 200)
+}
 
-	// Unknown emails get the same response and no email.
-	sent := len(e.mail.Messages())
-	expect(t, other.do("POST", "/api/auth/forgot-password", map[string]string{"email": "ghost@example.com"}), 202)
-	if len(e.mail.Messages()) != sent {
-		t.Fatal("email sent for unknown account")
-	}
-
-	expect(t, other.do("POST", "/api/auth/forgot-password", map[string]string{"email": "p@example.com"}), 202)
-	token := e.lastToken()
-
-	expect(t, other.do("POST", "/api/auth/reset-password", map[string]string{"token": token, "password": "short"}), 422)
-	expect(t, other.do("POST", "/api/auth/reset-password", map[string]string{"token": token, "password": "brand new pass"}), 204)
-	expect(t, other.do("POST", "/api/auth/reset-password", map[string]string{"token": token, "password": "brand new pass"}), 400)
-
-	// All existing sessions are revoked.
-	expect(t, c.do("GET", "/api/auth/me", nil), 401)
-	expect(t, c.do("POST", "/api/auth/login", map[string]string{"email": "p@example.com", "password": "correct horse"}), 401)
-	r := c.do("POST", "/api/auth/login", map[string]string{"email": "p@example.com", "password": "brand new pass"})
-	expect(t, r, 200)
-	var me struct {
-		EmailVerified bool `json:"emailVerified"`
-	}
-	r.json(t, &me)
-	if !me.EmailVerified {
-		t.Fatal("reset should mark the email verified")
+func TestRememberMeControlsPersistentCookie(t *testing.T) {
+	e := newEnv(t)
+	for _, tc := range []struct {
+		remember bool
+		wantAge  string
+	}{{false, ""}, {true, "Max-Age=2592000"}} {
+		c := e.client()
+		expect(t, c.do("POST", "/api/auth/magic-link", map[string]any{
+			"email": "cookie@example.com", "remember": tc.remember, "cf-turnstile-response": "valid-token",
+		}), 202)
+		r := c.do("POST", "/api/auth/magic-link/consume", map[string]any{"token": e.lastToken(), "remember": tc.remember})
+		expect(t, r, 200)
+		cookie := strings.Join(r.header.Values("Set-Cookie"), ";")
+		if tc.wantAge == "" && strings.Contains(cookie, "Max-Age=") {
+			t.Fatalf("session cookie should be browser-session cookie, got %s", cookie)
+		}
+		if tc.wantAge != "" && !strings.Contains(cookie, tc.wantAge) {
+			t.Fatalf("remembered cookie missing %s: %s", tc.wantAge, cookie)
+		}
 	}
 }
 
@@ -426,22 +566,14 @@ func TestPublishingAndPublicViewer(t *testing.T) {
 	up.json(t, &asset)
 	doc := map[string]any{"title": "Show", "published": true, "anchors": []any{anchor(asset.ID, "hiro")}}
 
-	// Unverified users cannot publish.
-	r := c.do("PUT", "/api/projects/"+p.ID, doc)
-	expect(t, r, 403)
-	if r.errorCode(t) != "email_not_verified" {
-		t.Fatal("expected email_not_verified")
-	}
-
 	anon := e.client()
 	expect(t, anon.do("GET", "/api/public/projects/"+p.Slug, nil), 404)
 	expect(t, anon.do("GET", asset.URL, nil), 404)
 
-	// Verify (signup sent the token), then publish.
-	expect(t, c.do("POST", "/api/auth/verify-email", map[string]string{"token": e.lastToken()}), 200)
+	// Email magic-link login verifies ownership of the address.
 	expect(t, c.do("PUT", "/api/projects/"+p.ID, doc), 200)
 
-	r = anon.do("GET", "/api/public/projects/"+p.Slug, nil)
+	r := anon.do("GET", "/api/public/projects/"+p.Slug, nil)
 	expect(t, r, 200)
 	var pub struct {
 		Title   string `json:"title"`
@@ -623,5 +755,81 @@ func TestInvalidSessionCookieIsCleared(t *testing.T) {
 	expect(t, r, 401)
 	if !strings.Contains(r.header.Get("Set-Cookie"), "Max-Age=0") {
 		t.Fatalf("expected cookie to be cleared, got %q", r.header.Get("Set-Cookie"))
+	}
+}
+
+// glbOfSize is a valid-looking .glb padded to n bytes.
+func glbOfSize(n int) []byte {
+	return append([]byte("glTF\x02\x00\x00\x00"), bytes.Repeat([]byte{0}, n-8)...)
+}
+
+func (c *client) usage() map[string]int64 {
+	c.e.t.Helper()
+	r := c.do("GET", "/api/usage", nil)
+	expect(c.e.t, r, 200)
+	var u map[string]int64
+	r.json(c.e.t, &u)
+	return u
+}
+
+func TestProjectLimitPerAccount(t *testing.T) {
+	e := newEnv(t)
+	c := e.signup("limit@example.com")
+	var ids []string
+	for i := range 3 {
+		ids = append(ids, c.createProject(fmt.Sprintf("P%d", i)).ID)
+	}
+	r := c.do("POST", "/api/projects", map[string]string{"title": "one too many"})
+	expect(t, r, 422)
+	if r.errorCode(t) != "validation" {
+		t.Fatalf("code = %s", r.errorCode(t))
+	}
+	// Another account is unaffected, and deleting frees a slot.
+	e.signup("other@example.com").createProject("Theirs")
+	expect(t, c.do("DELETE", "/api/projects/"+ids[0], nil), 204)
+	c.createProject("Fits again")
+	if u := c.usage(); u["projects"] != 3 || u["maxProjects"] != 3 {
+		t.Fatalf("usage = %v", u)
+	}
+}
+
+func TestModelLimitPerProject(t *testing.T) {
+	e := newEnv(t)
+	c := e.signup("models@example.com")
+	p := c.createProject("Full")
+	for range 4 {
+		expect(t, c.upload(p.ID, "m.glb", glb), 201)
+	}
+	expect(t, c.upload(p.ID, "m.glb", glb), 422)
+}
+
+func TestStorageQuotaPerAccount(t *testing.T) {
+	e := newEnv(t)
+	c := e.signup("quota@example.com")
+	p1 := c.createProject("A")
+	p2 := c.createProject("B")
+	// The 3 KiB quota is shared by all of the account's projects.
+	expect(t, c.upload(p1.ID, "a.glb", glbOfSize(1000)), 201)
+	expect(t, c.upload(p1.ID, "b.glb", glbOfSize(1000)), 201)
+	expect(t, c.upload(p2.ID, "c.glb", glbOfSize(1000)), 201)
+	// 72 bytes left: a file within the per-file limit is refused as over quota, not "too large".
+	r := c.upload(p2.ID, "d.glb", glbOfSize(500))
+	expect(t, r, 422)
+	if r.errorCode(t) != "validation" {
+		t.Fatalf("code = %s", r.errorCode(t))
+	}
+	if u := c.usage(); u["storageBytes"] != 3000 || u["maxStorageBytes"] != 3*1024 || u["maxUploadBytes"] != 1024 {
+		t.Fatalf("usage = %v", u)
+	}
+	// The refused upload left no file behind.
+	if entries, _ := os.ReadDir(filepath.Join(e.blobDir, "projects", p2.ID)); len(entries) != 1 {
+		t.Fatalf("expected 1 stored file in p2, got %d", len(entries))
+	}
+	// A small file still fits in what is left, and deleting a project frees space.
+	expect(t, c.upload(p2.ID, "tiny.glb", glbOfSize(50)), 201)
+	expect(t, c.do("DELETE", "/api/projects/"+p1.ID, nil), 204)
+	expect(t, c.upload(p2.ID, "d.glb", glbOfSize(500)), 201)
+	if u := c.usage(); u["storageBytes"] != 1550 {
+		t.Fatalf("storage after delete = %d", u["storageBytes"])
 	}
 }
