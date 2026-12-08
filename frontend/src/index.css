@@ -23,6 +23,17 @@ body,
   0% { transform: scaleX(0); }
   60%, 100% { transform: scaleX(1); }
 }
+/* Hero illustration: scan band over the marker and ripples under the object. */
+@keyframes hero-scan {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  85%, 100% { transform: translateY(var(--scan-travel)); opacity: 0; }
+}
+@keyframes hero-ripple {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
 
 @media print {
   .no-print {
@@ -49,6 +60,7 @@ body,
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-brand-accent: var(--brand-accent);
+  --color-brand-primary: var(--brand-primary);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
@@ -76,7 +88,7 @@ body,
 }
 
 /* Palette: cool slate neutrals (hue 275) with an electric-violet primary
-   and a cyan accent. Change --primary / --brand-accent to rebrand. */
+   and a cyan accent. Change --primary / --brand-primary / --brand-accent to rebrand. */
 :root {
   --background: oklch(0.985 0.002 275);
   --foreground: oklch(0.2 0.02 275);
@@ -93,6 +105,8 @@ body,
   --accent: oklch(0.95 0.02 285);
   --accent-foreground: oklch(0.3 0.08 285);
   --brand-accent: oklch(0.7 0.13 210);
+  /* violet for text, icons, borders and glows; --primary is for solid fills. */
+  --brand-primary: oklch(0.55 0.23 285);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.91 0.01 275);
   --input: oklch(0.89 0.01 275);
@@ -120,15 +134,17 @@ body,
   --card-foreground: oklch(0.96 0.005 275);
   --popover: oklch(0.215 0.015 275);
   --popover-foreground: oklch(0.96 0.005 275);
-  --primary: oklch(0.62 0.22 285);
+  --primary: oklch(0.57 0.18 285);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.25 0.015 275);
   --secondary-foreground: oklch(0.96 0.005 275);
   --muted: oklch(0.24 0.014 275);
-  --muted-foreground: oklch(0.7 0.015 275);
+  --muted-foreground: oklch(0.84 0.01 275);
   --accent: oklch(0.27 0.035 285);
   --accent-foreground: oklch(0.96 0.005 275);
   --brand-accent: oklch(0.78 0.12 210);
+  /* lighter than --primary so violet text stays readable on the dark background */
+  --brand-primary: oklch(0.72 0.17 285);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);

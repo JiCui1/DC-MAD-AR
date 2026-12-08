@@ -61,10 +61,33 @@ clear and robust for projects with several models and markers.
 - [ ] Handle delivery failures and retries reliably; consider sending emails
   asynchronously rather than during the request.
 
+### 5. Image tracking (use any picture as the target)
+
+Let creators use their own image (a poster, product, book cover) as the target
+instead of a black-border pattern marker. Recommended approach: MindAR
+(open source, A-Frame compatible, compiles `.mind` targets in the browser in
+seconds). AR.js NFT was considered: it needs the separate `aframe-ar-nft.js`
+build, slow offline descriptor generation, and tracks less steadily.
+
+- [ ] Spike: compile a target from an uploaded image in the browser with MindAR,
+  load it in a test viewer, and check tracking on a few real images and phones
+  (iOS Safari, Android Chrome).
+- [ ] Decide how MindAR and AR.js coexist: one viewer per tracking type
+  (chosen per project) or migrate pattern markers too.
+- [ ] Let a user upload a target image, compile it client-side, and store the
+  image and compiled `.mind` file as project assets (counted in storage limits).
+- [ ] Warn about low-detail images (plain logos, flat colours) that will track
+  poorly; show a quality hint or preview.
+- [ ] Map the editor's 1×1 marker plane to the image's aspect ratio so model
+  placement matches the viewer (update the AR coordinate contract in
+  `AGENTS.md`).
+- [ ] Pin the MindAR CDN script with an SRI hash in `viewer.html`.
+- [ ] Verify a published project shows the right model on its image target on
+  real phones.
+
 ### Later
 
 - [ ] Support MySQL in addition to SQLite.
-- [ ] Add image tracking.
 - [ ] Add GPS/location-based anchors.
 - [ ] Support image planes as an additional asset type.
 - [x] Add object storage: Cloudflare R2 (`REFLECT_BLOB_DRIVER=r2`), with per-account limits.

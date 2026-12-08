@@ -25,7 +25,15 @@ if (!root) throw new Error("#root element missing");
 
 createRoot(root).render(
   <StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+    {/* next-themes renders an inline <script> meant for SSR; it never runs in a
+        client-only app, and React 19 warns about it. Mark it as a data block. */}
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="dark"
+      enableSystem
+      disableTransitionOnChange
+      scriptProps={{ type: "application/json" }}
+    >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <RouterProvider router={router} />

@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router";
+import { FullPageSpinner } from "@/components/common";
 import { LoginPage } from "../features/auth/LoginPage";
 import { LandingPage } from "../features/landing/LandingPage";
 import { MarkersPage } from "../features/projects/MarkersPage";
@@ -9,6 +10,8 @@ import { AppLayout, AuthLayout, RequireAuth, RequireGuest, RouteError } from "./
 export const router = createBrowserRouter([
   {
     errorElement: <RouteError />,
+    // Shown while a lazy route (the editor) loads on a fresh page load.
+    hydrateFallbackElement: <FullPageSpinner />,
     children: [
       { path: "/", element: <LandingPage /> },
       { path: "/markers", element: <MarkersPage /> },

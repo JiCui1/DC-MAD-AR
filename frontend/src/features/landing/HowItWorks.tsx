@@ -1,5 +1,5 @@
-// "How it works" timeline on the landing page: three steps alternating either
-// side of a glowing rail. Each card carries a miniature of the real UI.
+// "How it works" timeline on the landing page: three steps along a glowing
+// rail, text on one side and a miniature of the real UI on the other.
 
 import { Check, Link2, type LucideIcon, Move3d, Share2, Upload } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -47,7 +47,7 @@ export function HowItWorks() {
       />
       <div
         aria-hidden
-        className="absolute top-1/3 -left-40 -z-10 size-[28rem] rounded-full bg-primary/10 blur-3xl"
+        className="absolute top-1/3 -left-40 -z-10 size-[28rem] rounded-full bg-brand-primary/10 blur-3xl"
       />
       <div
         aria-hidden
@@ -56,13 +56,13 @@ export function HowItWorks() {
 
       <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
         <div className="mb-14 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] font-semibold tracking-widest text-primary uppercase">
-            <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-brand-primary/30 bg-brand-primary/10 px-3 py-1 font-mono text-[11px] font-semibold tracking-widest text-brand-primary uppercase">
+            <span className="size-1.5 animate-pulse rounded-full bg-brand-primary" />
             How it works
           </span>
           <h2 className="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             From 3D model to AR in{" "}
-            <span className="bg-linear-to-r from-primary to-brand-accent bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-brand-primary to-brand-accent bg-clip-text text-transparent">
               three steps
             </span>
           </h2>
@@ -71,7 +71,7 @@ export function HowItWorks() {
           </p>
         </div>
 
-        <ol className="relative space-y-8 sm:space-y-14">
+        <ol className="relative space-y-12 sm:space-y-24">
           <Rail />
           {steps.map((s, i) => (
             <StepRow key={s.title} step={s} index={i} />
@@ -89,8 +89,8 @@ function Rail() {
       aria-hidden
       className="pointer-events-none absolute top-6 bottom-6 left-[19px] w-px sm:left-1/2 sm:-translate-x-1/2"
     >
-      <div className="absolute inset-0 bg-linear-to-b from-primary/0 via-primary to-brand-accent/0" />
-      <div className="absolute inset-y-0 -left-1 w-[9px] bg-linear-to-b from-primary/0 via-primary/40 to-brand-accent/0 blur-sm" />
+      <div className="absolute inset-0 bg-linear-to-b from-brand-primary/0 via-brand-primary to-brand-accent/0" />
+      <div className="absolute inset-y-0 -left-1 w-[9px] bg-linear-to-b from-brand-primary/0 via-brand-primary/40 to-brand-accent/0 blur-sm" />
       <div className="absolute -left-[3px] h-24 w-[7px] rounded-full bg-linear-to-b from-transparent via-brand-accent to-transparent blur-[2px] motion-safe:animate-[rail-pulse_4.5s_ease-in-out_infinite] motion-reduce:hidden" />
     </div>
   );
@@ -98,14 +98,15 @@ function Rail() {
 
 function StepRow({ step: s, index: i }: { step: Step; index: number }) {
   const [ref, visible] = useInView<HTMLLIElement>();
-  const left = i % 2 === 0;
+  // Text and miniature swap sides of the rail on each row (desktop only).
+  const textLeft = i % 2 === 0;
   const n = String(i + 1).padStart(2, "0");
 
   return (
     <li
       ref={ref}
       className={cn(
-        "relative grid grid-cols-[40px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1fr)] sm:gap-0",
+        "relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 gap-y-5 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1fr)] sm:items-center sm:gap-0",
         "transition-all duration-700 ease-out motion-reduce:transition-none",
         visible
           ? "translate-y-0 opacity-100"
@@ -113,72 +114,64 @@ function StepRow({ step: s, index: i }: { step: Step; index: number }) {
       )}
     >
       {/* node on the rail */}
-      <div className="relative z-10 sm:col-start-2 sm:row-start-1 sm:mx-auto">
+      <div className="relative z-10 row-span-2 sm:col-start-2 sm:row-span-1 sm:row-start-1 sm:mx-auto">
         <span
           aria-hidden
-          className="absolute inset-0 rounded-full bg-primary/40 blur-md motion-safe:animate-pulse"
+          className="absolute inset-0 rounded-full bg-brand-primary/40 blur-md motion-safe:animate-pulse"
         />
-        <span className="relative flex size-10 items-center justify-center rounded-full bg-linear-to-br from-primary to-brand-accent p-px shadow-lg shadow-primary/30">
+        <span className="relative flex size-10 items-center justify-center rounded-full bg-linear-to-br from-brand-primary to-brand-accent p-px shadow-lg shadow-brand-primary/30">
           <span className="flex size-full items-center justify-center rounded-full bg-background font-mono text-sm font-bold">
-            <span className="bg-linear-to-br from-primary to-brand-accent bg-clip-text text-transparent">
+            <span className="bg-linear-to-br from-brand-primary to-brand-accent bg-clip-text text-transparent">
               {i + 1}
             </span>
           </span>
         </span>
       </div>
 
-      {/* big numeral filling the empty side (desktop only) */}
+      {/* text: hugs the rail on desktop */}
       <div
-        aria-hidden
         className={cn(
-          "hidden select-none sm:row-start-1 sm:flex sm:flex-col sm:gap-1",
-          left ? "sm:col-start-3 sm:items-start sm:pl-6" : "sm:col-start-1 sm:items-end sm:pr-6",
+          "sm:row-start-1",
+          textLeft ? "sm:col-start-1 sm:pr-10 sm:text-right" : "sm:col-start-3 sm:pl-10",
         )}
       >
-        <span className="bg-linear-to-b from-primary/45 via-primary/15 to-transparent bg-clip-text font-mono text-8xl leading-none font-bold tracking-tighter text-transparent">
-          {n}
-        </span>
-        <span className="font-mono text-xs tracking-widest text-muted-foreground/70 uppercase">
-          {s.highlight}
-        </span>
+        <div
+          className={cn(
+            "flex items-center gap-2 font-mono text-xs font-semibold tracking-widest text-brand-primary uppercase",
+            textLeft && "sm:flex-row-reverse",
+          )}
+        >
+          <s.icon className="size-4" />
+          <span>Step {n}</span>
+          <span className="text-muted-foreground/60">·</span>
+          <span className="text-muted-foreground">{s.highlight}</span>
+        </div>
+        <h3 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{s.title}</h3>
+        <p
+          className={cn(
+            "mt-2 max-w-sm text-sm leading-relaxed text-pretty text-muted-foreground sm:text-base",
+            textLeft && "sm:ml-auto",
+          )}
+        >
+          {s.body}
+        </p>
       </div>
 
-      {/* the card, with a gradient border that lights up on hover */}
+      {/* the product miniature, floating on the other side */}
       <div
         className={cn(
-          "group relative rounded-2xl bg-linear-to-br from-border via-border to-border p-px transition-all duration-300",
-          "hover:-translate-y-1 hover:from-primary/70 hover:via-border hover:to-brand-accent/70 hover:shadow-2xl hover:shadow-primary/10",
-          left ? "sm:col-start-1 sm:row-start-1" : "sm:col-start-3 sm:row-start-1",
+          "col-start-2 sm:row-start-1",
+          textLeft ? "sm:col-start-3 sm:pl-10" : "sm:col-start-1 sm:pr-10",
         )}
       >
-        {/* short connector from the card to the rail */}
-        <span
-          aria-hidden
-          className={cn(
-            "absolute top-1/2 hidden h-px w-6 sm:block",
-            left
-              ? "-right-6 bg-linear-to-r from-border to-primary"
-              : "-left-6 bg-linear-to-l from-border to-primary",
-          )}
-        />
-        <div className="relative flex h-full flex-col gap-5 overflow-hidden rounded-[calc(1rem-1px)] bg-card/90 p-5 backdrop-blur sm:p-6">
+        <div className={cn("group relative max-w-sm", !textLeft && "sm:ml-auto")}>
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-primary/10 opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
+            className="absolute -inset-6 -z-10 rounded-full bg-linear-to-br from-brand-primary/20 to-brand-accent/15 opacity-70 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
           />
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-semibold tracking-widest text-primary uppercase">
-              Step {n}
-            </span>
-            <span className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-brand-accent/20 text-primary ring-1 ring-primary/20 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
-              <s.icon className="size-5" />
-            </span>
+          <div className="rounded-xl border bg-card/80 p-3 shadow-xl shadow-brand-primary/5 backdrop-blur transition-transform duration-300 group-hover:-translate-y-1">
+            {s.visual}
           </div>
-          <div>
-            <h3 className="text-lg font-semibold tracking-tight">{s.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
-          </div>
-          <div className="rounded-xl border bg-background/60 p-3">{s.visual}</div>
         </div>
       </div>
     </li>
@@ -190,7 +183,7 @@ function StepRow({ step: s, index: i }: { step: Step; index: number }) {
 function UploadVisual() {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-mono text-[10px] font-bold text-primary">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-primary/15 font-mono text-[10px] font-bold text-brand-primary">
         GLB
       </div>
       <div className="min-w-0 flex-1">
@@ -201,7 +194,7 @@ function UploadVisual() {
           </span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className="h-full w-full origin-left rounded-full bg-linear-to-r from-primary to-brand-accent motion-safe:animate-[fill-bar_2.8s_ease-out_infinite]" />
+          <div className="h-full w-full origin-left rounded-full bg-linear-to-r from-brand-primary to-brand-accent motion-safe:animate-[fill-bar_2.8s_ease-out_infinite]" />
         </div>
       </div>
     </div>
@@ -247,7 +240,7 @@ function ShareVisual() {
         )}
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 font-mono text-xs">
-        <Link2 className="size-3.5 shrink-0 text-primary" />
+        <Link2 className="size-3.5 shrink-0 text-brand-primary" />
         <span className="truncate text-muted-foreground">
           reflect.app/v/<span className="text-foreground">k3x9q2</span>
         </span>

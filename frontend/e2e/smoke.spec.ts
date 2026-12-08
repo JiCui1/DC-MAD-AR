@@ -35,7 +35,8 @@ test("create, edit, publish and view a project", async ({ page, context }) => {
   await page.getByRole("button", { name: "Create your first project" }).click();
   await expect(page).toHaveURL(/\/projects\/[a-z0-9]{20}$/);
   await page.setInputFiles('input[type="file"]', "e2e/fixtures/cube.glb");
-  await expect(page.getByText("cube.glb")).toBeVisible();
+  // The asset row (not the transient upload-progress row, which shows the same name).
+  await expect(page.getByTitle("cube.glb")).toBeVisible();
 
   // Place it: the 2×2×2 cube is auto-fitted to the 1-unit marker.
   await page.getByRole("button", { name: "Place" }).click();

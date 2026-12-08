@@ -82,7 +82,9 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
         onDrop={onDrop}
         className={cn(
           "flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-5 text-center transition-colors",
-          dragging ? "border-primary bg-muted" : "hover:border-foreground/30 hover:bg-muted/50",
+          dragging
+            ? "border-brand-primary bg-muted"
+            : "hover:border-foreground/30 hover:bg-muted/50",
         )}
       >
         <CloudUpload className="mb-1 size-5 text-muted-foreground" />
@@ -131,7 +133,7 @@ export function AssetLibrary({ projectId, assets, onPlace, onDeleted }: AssetLib
             ) : (
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-primary transition-all"
+                  className="h-full rounded-full bg-brand-primary transition-all"
                   style={{ width: `${u.progress * 100}%` }}
                 />
               </div>
